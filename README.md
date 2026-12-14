@@ -6,11 +6,9 @@
   <p><a href="https://harrisonfischberg.com/apps/apple-cart/">Website</a> · <a href="#build-from-source">Build from source</a> · <a href="docs/battery-validation.md">Battery validation</a> · <a href="LICENSE">MIT</a></p>
 </div>
 
-<p align="center">
-  <img src="docs/images/apple-cart-battery.webp" width="31%" alt="Flux shows the charger powering the Mac and charging the battery">
-  <img src="docs/images/apple-cart-system.webp" width="31%" alt="CPU, GPU and memory readings with recent activity">
-  <img src="docs/images/apple-cart-keep-awake.webp" width="31%" alt="Keep awake timer with stop conditions">
-</p>
+[![Apple Cart showing the flow of power to the Mac and battery](docs/gallery/01-power.webp)](docs/gallery/README.md)
+
+[View all six screenshots](docs/gallery/README.md)
 
 **Developer preview.** This public snapshot includes the Swift source, privileged helper, tests and build configuration. A signed, notarized Mac download is pending. Screenshots show example readings.
 
