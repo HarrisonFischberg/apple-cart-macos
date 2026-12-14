@@ -10,11 +10,13 @@
 
 [View all six screenshots](docs/gallery/README.md)
 
-## [Download Apple Cart for Mac (.dmg)](https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/preview-1.0-2/AppleCart.dmg)
+## [Download Apple Cart for Mac (.dmg)](https://github.com/HarrisonFischberg/apple-cart-macos/releases/latest/download/AppleCart.dmg)
 
-**Preview 1.0 · Build 2** requires an Apple silicon Mac running macOS 26 or later. Signed by Rare Creatures LLC and notarized by Apple. [Release notes and checksum](https://github.com/HarrisonFischberg/apple-cart-macos/releases/tag/preview-1.0-2).
+**Apple Cart 1.0 · Build 2** requires an Apple silicon Mac running macOS 26 or later. Signed by Rare Creatures LLC and notarized by Apple. [Release notes and checksum](https://github.com/HarrisonFischberg/apple-cart-macos/releases/tag/preview-1.0-2).
 
 Open the disk image, drag AppleCart to Applications and launch it there. Look for the menu bar icon. Enable the tools you want in Settings. If you have build 1, install this DMG manually once. In build 2, open **Settings → General → Check now** to check for signed updates. Automatic checks are optional and off by default.
+
+For heat protection, install the helper in **Settings → Battery**. If macOS requests approval, enable AppleCart under **General → Login Items & Extensions → Background App Activity** in System Settings. Confirm that the helper shows **Ready**.
 
 This snapshot includes the Swift source, privileged helper, tests and build configuration. Screenshots show example readings.
 
