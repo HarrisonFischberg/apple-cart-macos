@@ -11,7 +11,7 @@ import Testing
     @Test func currentFeatureIDs() {
         #expect(Set(FeatureID.allCases) == [
             .battery, .system, .keepAwake, .clipboard, .copyText,
-            .quickToggles, .volumeGuard, .fanSafeMode, .cleaningMode, .notifications, .mouseMover
+            .volumeGuard, .fanSafeMode, .cleaningMode, .notifications, .mouseMover
         ])
     }
 }

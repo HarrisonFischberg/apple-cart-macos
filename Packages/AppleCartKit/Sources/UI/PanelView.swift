@@ -9,7 +9,6 @@ extension FeatureID {
         case .keepAwake: "cup.and.saucer"
         case .clipboard: "doc.on.clipboard"
         case .copyText: "text.viewfinder"
-        case .quickToggles: "switch.2"
         case .volumeGuard: "speaker.wave.2"
         case .fanSafeMode: "fan"
         case .cleaningMode: "keyboard"
