@@ -10,7 +10,13 @@
 
 [View all six screenshots](docs/gallery/README.md)
 
-**Developer preview.** This public snapshot includes the Swift source, privileged helper, tests and build configuration. A signed, notarized Mac download is pending. Screenshots show example readings.
+## [Download Apple Cart for Mac (.dmg)](https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/preview-1.0-1/AppleCart.dmg)
+
+**Preview 1.0 · Build 1** requires an Apple silicon Mac running macOS 26 or later. Signed by Rare Creatures LLC and notarized by Apple. [Release notes and checksum](https://github.com/HarrisonFischberg/apple-cart-macos/releases/tag/preview-1.0-1).
+
+Open the disk image, drag AppleCart to Applications and launch it there. Look for the menu bar icon. Enable the tools you want in Settings. Updates are manual for this preview.
+
+This snapshot includes the Swift source, privileged helper, tests and build configuration. Screenshots show example readings.
 
 ## A closer look
 
