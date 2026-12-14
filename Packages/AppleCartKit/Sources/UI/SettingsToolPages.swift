@@ -5,17 +5,16 @@ import SwiftUI
 /// The tools' own models that the Settings window needs for options.
 public struct SettingsTools {
     public var clipboard: ClipboardHistory
-    public var quickToggles: QuickToggles
     public var chargeLimit: ChargeLimitSettings?
     public var chargeLimiter: ChargeLimiter?
     public var chargeHelper: ChargeHelperActions?
     public var battery: BatterySampler?
     public var fanRunner: FanRunner?
     public var ledRunner: LEDRunner?
-    public init(clipboard: ClipboardHistory, quickToggles: QuickToggles,
+    public init(clipboard: ClipboardHistory,
                 chargeLimit: ChargeLimitSettings? = nil, chargeLimiter: ChargeLimiter? = nil, fanRunner: FanRunner? = nil,
                 ledRunner: LEDRunner? = nil, chargeHelper: ChargeHelperActions? = nil, battery: BatterySampler? = nil) {
-        self.clipboard = clipboard; self.quickToggles = quickToggles
+        self.clipboard = clipboard
         self.chargeLimit = chargeLimit; self.chargeLimiter = chargeLimiter; self.chargeHelper = chargeHelper; self.battery = battery
         self.fanRunner = fanRunner; self.ledRunner = ledRunner
     }
@@ -101,7 +100,6 @@ struct ToolSettingsPage: View {
         case .cleaningMode: CleaningOptions()
         case .mouseMover: MouseMoverOptionsCard()
         case .volumeGuard: VolumeOptions()
-        case .quickToggles: QuickToggleOptions(toggles: tools.quickToggles)
         case .system, .copyText: EmptyView()
         case .fanSafeMode:
             if let runner = tools.fanRunner { FanOptions(settings: runner.settings) } else { note("Fan speed is set from the panel.") }
@@ -399,22 +397,5 @@ private struct VolumeOptions: View {
                 }
             }
         }
-    }
-}
-
-private struct QuickToggleOptions: View {
-    let toggles: QuickToggles
-
-    var body: some View {
-        SettingsCard {
-            ForEach(QuickToggle.allCases, id: \.self) { t in
-                SettingsRow(t.title) {
-                    Toggle(t.title, isOn: Binding(get: { toggles.states[t] ?? false }, set: { toggles.set(t, on: $0) }))
-                        .toggleStyle(.switch).labelsHidden()
-                }
-            }
-        }
-        Text("Changes briefly restart Finder or the Dock.").hint()
-            .onAppear { toggles.refresh() }
     }
 }

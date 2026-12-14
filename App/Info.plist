@@ -29,6 +29,12 @@
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUFeedURL</key>
-	<string>https://github.com/HarrisonFischberg/apple-cart-macos/releases/latest/download/appcast.xml</string>
+	<string>https://raw.githubusercontent.com/HarrisonFischberg/apple-cart-macos/main/updates/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>u4kQGBJGQ7Vrm2iPcf3zzxmWrh8FnO8BPNO9ndblcVg=</string>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

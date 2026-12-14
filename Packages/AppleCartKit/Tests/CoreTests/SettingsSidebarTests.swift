@@ -33,12 +33,12 @@ import Testing
     @Test func retiredToolsDoNotDisruptSavedLayouts() {
         let d = defaults()
         let store = UserDefaultsSettingsStore(defaults: d)
-        let legacy = ["uninstaller", "cleaner", "flushDNS", "updates", "readQR", "diskMap", "battery", "breakReminders", "cleaningMode"]
+        let legacy = ["uninstaller", "cleaner", "flushDNS", "updates", "readQR", "quickToggles", "diskMap", "battery", "breakReminders", "cleaningMode"]
         for key in ["enabledFeatures", "launcherOrder", "hiddenFeatures"] { d.set(legacy, forKey: key) }
         #expect(store.enabledFeatures() == [.battery, .cleaningMode])
         #expect(store.launcherOrder() == [.battery, .cleaningMode])
         #expect(store.hiddenFeatures() == [.battery, .cleaningMode])
-        for id in ["diskMap", "breakReminders", "cleaner", "uninstaller", "flushDNS", "updates", "readQR"] {
+        for id in ["diskMap", "breakReminders", "cleaner", "uninstaller", "flushDNS", "updates", "readQR", "quickToggles"] {
             d.set("tool." + id, forKey: "settings.page")
             #expect(SettingsSelection(defaults: d).load() == .general)
         }

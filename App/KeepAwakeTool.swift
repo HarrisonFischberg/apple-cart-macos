@@ -18,13 +18,6 @@ final class SystemTool: Tool {
     func stop() {}
 }
 
-/// Quick toggles read the system when shown; nothing runs in the background.
-@MainActor
-final class QuickTogglesTool: Tool {
-    func start() {}
-    func stop() {}
-}
-
 /// Cleaning mode only runs when started from its panel.
 @MainActor
 final class OnDemandTool: Tool {

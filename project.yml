@@ -56,11 +56,12 @@ targets:
         CFBundleDisplayName: Apple Cart
         LSUIElement: true
         LSMinimumSystemVersion: "26.0"
-        # Appcast lives on the public repo's Releases. Provisional until the public name is chosen.
-        SUFeedURL: https://github.com/HarrisonFischberg/apple-cart-macos/releases/latest/download/appcast.xml
+        SUFeedURL: https://raw.githubusercontent.com/HarrisonFischberg/apple-cart-macos/main/updates/appcast.xml
+        SUPublicEDKey: "u4kQGBJGQ7Vrm2iPcf3zzxmWrh8FnO8BPNO9ndblcVg="
+        SURequireSignedFeed: true
+        SUVerifyUpdateBeforeExtraction: true
         SUEnableAutomaticChecks: false
         ACTeamID: $(AC_TEAM_ID)
-        # SUPublicEDKey is added when the update signing key exists (launch blocker). Without it the updater stays off.
     settings:
       base:
         # Provisional until the public name is chosen (launch blocker 9).

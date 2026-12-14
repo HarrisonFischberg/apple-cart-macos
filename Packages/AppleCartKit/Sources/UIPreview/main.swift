@@ -69,7 +69,7 @@ MainActor.assumeIsolated {
     }
     /// The whole panel (header, icon strip, footer) with one tool chosen.
     @MainActor func fullPanel(_ route: FeatureID, _ content: AnyView) -> PanelView {
-        let st = DemoStore(); st.ids = [.battery, .system, .keepAwake, .clipboard, .quickToggles, .volumeGuard, .fanSafeMode, route]
+        let st = DemoStore(); st.ids = [.battery, .system, .keepAwake, .clipboard, .volumeGuard, .fanSafeMode, route]
         let reg = FeatureRegistry(store: st)
         for id in FeatureID.allCases { reg.register(id) { DemoTool() } }
         let p = PanelModel(); p.open(route)
@@ -124,8 +124,6 @@ MainActor.assumeIsolated {
     sysSampler.hold("preview")
     let awake = KeepAwake()
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 2.5))
-    let realToggles = QuickToggles(prefs: SystemPreferences())
-    print("TOGGLES", QuickToggle.allCases.map { "\($0.rawValue)=\(realToggles.states[$0] ?? false)" }.joined(separator: " "))
     print("VOLUME", CoreAudioOutput().volume() as Any)
     @MainActor final class PrevBlocker: InputBlocker { var canBlock = false; func start(onExitHeld: @escaping @MainActor () -> Void) -> Bool { true }; func stop() {} }
     let blocker = PrevBlocker(); let cleaning = CleaningMode(blocker: blocker)
@@ -148,7 +146,7 @@ MainActor.assumeIsolated {
     let reader = ScreenReader(picker: PrevPicker(), capturer: PrevCapture(), recognizer: PrevRec(), pasteboard: board, toast: { _ in })
     Task { await reader.run() }
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 1))
-    let settingsTools = SettingsTools(clipboard: clip, quickToggles: realToggles)
+    let settingsTools = SettingsTools(clipboard: clip)
     @MainActor func settingsView(_ page: SettingsPage) -> SettingsView {
         SettingsView(registry: settingsReg, permissions: settingsPerms, readout: readoutSettings, login: LaunchAtLogin(item: PrevLogin()),
                      general: GeneralActions(updatesConfigured: true, checkForUpdates: {}, automaticChecks: { true }, setAutomaticChecks: { _ in },
@@ -186,8 +184,6 @@ MainActor.assumeIsolated {
                view: fullPanel(.keepAwake, AnyView(KeepAwakeView(keepAwake: awake))), outDir: out)
         render(name: "t024-panel-keepawake-\(tag)", size: PanelView.size, dark: dark,
                view: fullPanel(.keepAwake, AnyView(KeepAwakeView(keepAwake: awake))), outDir: out)
-        render(name: "t013-toggles-\(tag)", size: PanelView.size, dark: dark,
-               view: fullPanel(.quickToggles, AnyView(QuickTogglesView(toggles: realToggles))), outDir: out)
         render(name: "t013-volume-\(tag)", size: PanelView.size, dark: dark,
                view: fullPanel(.volumeGuard, AnyView(VolumeGuardView(guardTool: guardTool))), outDir: out)
         render(name: "t021-cleaning-\(tag)", size: PanelView.size, dark: dark,

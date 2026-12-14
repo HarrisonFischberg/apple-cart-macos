@@ -10,11 +10,11 @@
 
 [View all six screenshots](docs/gallery/README.md)
 
-## [Download Apple Cart for Mac (.dmg)](https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/preview-1.0-1/AppleCart.dmg)
+## [Download Apple Cart for Mac (.dmg)](https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/preview-1.0-2/AppleCart.dmg)
 
-**Preview 1.0 · Build 1** requires an Apple silicon Mac running macOS 26 or later. Signed by Rare Creatures LLC and notarized by Apple. [Release notes and checksum](https://github.com/HarrisonFischberg/apple-cart-macos/releases/tag/preview-1.0-1).
+**Preview 1.0 · Build 2** requires an Apple silicon Mac running macOS 26 or later. Signed by Rare Creatures LLC and notarized by Apple. [Release notes and checksum](https://github.com/HarrisonFischberg/apple-cart-macos/releases/tag/preview-1.0-2).
 
-Open the disk image, drag AppleCart to Applications and launch it there. Look for the menu bar icon. Enable the tools you want in Settings. Updates are manual for this preview.
+Open the disk image, drag AppleCart to Applications and launch it there. Look for the menu bar icon. Enable the tools you want in Settings. If you have build 1, install this DMG manually once. In build 2, open **Settings → General → Check now** to check for signed updates. Automatic checks are optional and off by default.
 
 This snapshot includes the Swift source, privileged helper, tests and build configuration. Screenshots show example readings.
 
@@ -23,10 +23,10 @@ This snapshot includes the Swift source, privileged helper, tests and build conf
 - **Battery** lets you set a charge limit, top up for a trip and review seven days of readings. The shield opens the protection dashboard. It shows the requested target alongside the limit reported by macOS.
 - **Flux** maps power between your charger, Mac, battery and connected accessories. With Reduce Motion enabled, arrows show the direction of flow.
 - **System** charts CPU, GPU and memory use. **Keep awake** can stop when you unplug or reach your charge limit.
-- **Clipboard** keeps searchable history on your Mac. Copy text from a selected screen area, reveal hidden files, or lower the volume when switching audio devices.
+- **Clipboard** keeps searchable history on your Mac. Copy text from a selected screen area, or lower the volume when switching audio devices.
 
 <p align="center">
-  <img src="docs/images/apple-cart-toggles.webp" width="31%" alt="Finder and Dock settings">
+  <img src="docs/images/apple-cart-clipboard.webp" width="31%" alt="Clipboard history and pinned clips">
   <img src="docs/images/apple-cart-volume.webp" width="31%" alt="Volume Guard with a 70% limit">
   <img src="docs/images/apple-cart-fan.webp" width="31%" alt="Fan settings with system control selected">
 </p>
@@ -34,7 +34,7 @@ This snapshot includes the Swift source, privileged helper, tests and build conf
 <details>
 <summary>See the Settings window</summary>
 
-![Apple Cart Settings with Keep awake selected](docs/images/settings.png)
+![Apple Cart Menu Bar settings](docs/images/settings.png)
 </details>
 
 ## Before you enable hardware controls
@@ -56,7 +56,11 @@ xcodegen generate
 open AppleCart.xcodeproj
 ```
 
-For a local Debug build, set `AC_TEAM_ID` in `project.yml` to your team ID and regenerate the project. Select the AppleCart scheme and run on My Mac. Both targets must use the same team. Release builds require Developer ID for helper communication. Automatic updates are disabled in this snapshot.
+For a local Debug build, set `AC_TEAM_ID` in `project.yml` to your team ID and regenerate the project. Select the AppleCart scheme and run on My Mac. Both targets must use the same team. Release builds require Developer ID for helper communication. The release process sets the app build number in the staging copy after project generation.
+
+## Update verification
+
+Sparkle checks the [signed feed](updates/appcast.xml) on GitHub. A check shares your IP address and app version with GitHub. The feed and DMG must both verify against the public Ed25519 key in the app. A release also needs an increasing build number, Developer ID signing and Apple notarization. Forks should use their own signing keys, bundle IDs and feed URL.
 
 ## Review the code
 
