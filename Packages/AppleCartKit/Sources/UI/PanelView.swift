@@ -75,7 +75,7 @@ public struct PanelView: View {
                 strip(tiles)
                 toolTitle(tiles)
                 if let route = panel.route {
-                    if route == .battery, let chargeLimit {
+                    if panel.isOpen, route == .battery, let chargeLimit {
                         ChargeHeader(settings: chargeLimit, limiter: chargeLimiter)
                     }
                     if let content = toolView(route) {

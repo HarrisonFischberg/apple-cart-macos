@@ -5,7 +5,7 @@ import SwiftUI
 import UI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var panelController: PanelController?
@@ -20,7 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         r.register(.clipboard) { [clipboard, hotKeys] in ClipboardTool(clipboard, keys: hotKeys) }
         r.register(.copyText) { [screenReader, hotKeys] in ScreenReadTool(screenReader, keys: hotKeys, id: 2, key: kVK_ANSI_T) }
         r.register(.cleaningMode) { OnDemandTool() }
-        r.register(.fanSafeMode) { [fanRunner] in FanTool(runner: fanRunner) }
+        r.register(.fanSafeMode) { [weak self, fanRunner] in
+            FanTool(runner: fanRunner) { [weak self] in
+                guard let panel = self?.panelController, panel.isShown else { return false }
+                return panel.panel.route == .fanSafeMode
+            }
+        }
         r.register(.mouseMover) { [mouseMover] in MouseMoverTool(mouseMover) }
         return r
     }()
@@ -114,7 +119,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             switch id {
             case .battery: AnyView(BatteryView(sampler: battery, active: panel.isOpen && panel.route == .battery, limiter: chargeLimiter, chargeLimit: chargeLimit, led: ledRunner))
             case .system: AnyView(SystemView(sampler: systemSampler, active: panel.isOpen && panel.route == .system))
-            case .fanSafeMode: AnyView(FanSpeedView(runner: fanRunner))
+            case .fanSafeMode: AnyView(FanSpeedView(runner: fanRunner).task {
+                // Populate the tab immediately when returning from a long idle period.
+                await fanRunner.refreshDisplay(using: FanTool.sample)
+            })
             case .keepAwake: AnyView(KeepAwakeView(keepAwake: keepAwake))
             case .volumeGuard: AnyView(VolumeGuardView(guardTool: volumeGuard))
             case .cleaningMode: AnyView(CleaningModeView(mode: cleaningMode, openAccessibility: { if !requestAccessibility() { NSWorkspace.shared.open(Permission.accessibility.settingsURL) } }))
@@ -214,6 +222,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // A retained hosting view continues evaluating its dashboard and Charts after close.
+    // SettingsSelection and the autosaved frame restore the last page and position.
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindow else { return }
+        window.contentView = nil
+        settingsWindow = nil
+    }
+
     @objc private func openSettings() {
         if settingsWindow == nil {
             let window = NSWindow(
@@ -243,6 +259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 glyphStyle: glyphStyle,
                 open: { NSWorkspace.shared.open($0) }))
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.center()
             window.setFrameAutosaveName("AppleCartSettings") // remembers size and place between launches
             settingsWindow = window

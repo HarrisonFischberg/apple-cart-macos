@@ -211,6 +211,31 @@ public final class FanRunner {
         }
     }
 
+    /// In system mode one initial reading identifies fanless Macs. No speed or
+    /// temperature is needed after that until the panel opens or manual control starts.
+    /// Always run the policy pass for foreign manual control, status and reset retries.
+    public func poll(visible: Bool, using sample: @MainActor () async -> FanSample) async {
+        if visible || settings.active != .system || state.reading == nil || sentRPM != nil
+            || manualMayBeLive || applyInFlight || verifySince != nil || state.commandFailed {
+            let fresh = await sample()
+            guard toolEnabled, !Task.isCancelled else { return }
+            await evaluate(fresh)
+        } else {
+            // A future manual Apply must never use temperatures from before this idle period.
+            lastSample = nil
+            await evaluate(nil)
+        }
+    }
+
+    public func refreshDisplay(using sample: @MainActor () async -> FanSample) async {
+        guard toolEnabled, settings.active == .system else { return }
+        let fresh = await sample()
+        guard toolEnabled, settings.active == .system, !Task.isCancelled else { return }
+        state.reading = fresh.reading
+        state.temperatures = fresh.temperatures
+        lastSample = fresh
+    }
+
     public func evaluate(_ sample: FanSample?) async {
         if let sample { lastSample = sample }
         guard !busy else { again = true; return }
