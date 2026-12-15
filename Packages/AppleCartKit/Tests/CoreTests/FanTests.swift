@@ -161,6 +161,41 @@ private final class FanRig {
 
 @MainActor
 @Suite struct FanRunnerTests {
+    @Test func idleSkipsSensorsButStillChecksTheHelper() async {
+        let rig = FanRig()
+        await rig.runner.setToolEnabled(true)
+        var calls = 0
+        for _ in 0..<60 {
+            rig.clock += FanRunner.evaluateEvery
+            await rig.runner.poll(visible: false) { calls += 1; return rig.sample() }
+        }
+        #expect(calls == 1)
+        rig.controller.report = FanHelperReport(.ready, manual: true)
+        rig.clock += FanRunner.statusEvery
+        await rig.runner.poll(visible: false) { calls += 1; return rig.sample() }
+        #expect(rig.controller.calls == [.reset])
+        await rig.runner.refreshDisplay { calls += 1; return rig.sample(soc: 67) }
+        #expect(rig.runner.state.temperatures.cpu == 67)
+        await rig.runner.poll(visible: true) { calls += 1; return rig.sample(soc: 65) }
+        #expect(rig.runner.state.temperatures.cpu == 65)
+        #expect(calls == 3)
+    }
+
+    @Test func manualControlAfterIdleWaitsForFreshSensorsAndRespondsToHeat() async {
+        let rig = FanRig()
+        await rig.runner.setToolEnabled(true)
+        await rig.feed()
+        await rig.runner.poll(visible: false) { rig.sample() }
+        rig.settings.applyManual(percent: 50)
+        await rig.runner.applyChanged()
+        #expect(rig.controller.calls.isEmpty)
+        await rig.runner.poll(visible: false) { rig.sample() }
+        #expect(rig.runner.state.holdingRPM == 4450)
+        await rig.runner.poll(visible: false) { rig.sample(hottest: 94) }
+        #expect(rig.runner.state.holdingRPM == nil)
+        #expect(rig.controller.calls.last == .reset)
+    }
+
     @Test func systemByDefaultWritesNothing() async {
         let rig = FanRig()
         await rig.runner.setToolEnabled(true)

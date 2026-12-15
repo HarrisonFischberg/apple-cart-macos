@@ -1,8 +1,7 @@
 import Core
 import Foundation
 
-/// While the Fan speed tool is on, reads the fans and temperatures every 5 s (off the main thread, read only) and feeds
-/// the runner. Turning the tool off hands the fans back to macOS.
+/// Keep the watchdog running even when system control needs no new telemetry.
 @MainActor
 final class FanTool: Tool {
     private let runner: FanRunner
@@ -10,7 +9,12 @@ final class FanTool: Tool {
     private var stopping: Task<Void, Never>?
     private nonisolated static let temperatures = LiveSystemSource()
 
-    init(runner: FanRunner) { self.runner = runner }
+    private let visible: @MainActor () -> Bool
+
+    init(runner: FanRunner, visible: @escaping @MainActor () -> Bool) {
+        self.runner = runner
+        self.visible = visible
+    }
 
     static func sample() async -> FanSample {
         await Task.detached {
@@ -25,12 +29,12 @@ final class FanTool: Tool {
 
     func start() {
         let previousStop = stopping
-        loop = Task { [runner] in
+        loop = Task { [runner, visible] in
             await previousStop?.value // a quick off/on must not let the old "off" land after this "on"
             guard !Task.isCancelled else { return }
             await runner.setToolEnabled(true)
             while !Task.isCancelled {
-                await runner.evaluate(await Self.sample())
+                await runner.poll(visible: visible(), using: Self.sample)
                 try? await Task.sleep(for: .seconds(FanRunner.evaluateEvery))
             }
         }

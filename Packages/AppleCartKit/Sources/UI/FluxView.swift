@@ -77,13 +77,14 @@ struct FluxView: View {
             let routes = links.filter { $0.live || $0.watts == nil }.map { route($0, points) }
             ZStack(alignment: .topLeading) {
                 Flux.paper
-                background(points, count: nodes.count)
+                background(points, count: nodes.count, routes: routes)
+                let live = routes.filter { $0.wire.live }
                 if ticking {
                     TimelineView(.animation(minimumInterval: 1.0 / 30)) { clock in
-                        drawing(routes, time: clock.date.timeIntervalSinceReferenceDate)
+                        drawing(live, time: clock.date.timeIntervalSinceReferenceDate)
                     }
                 } else {
-                    drawing(routes, time: 0.65)
+                    drawing(live, time: 0.65)
                 }
                 ForEach(nodes.indices, id: \.self) { i in
                     badge(nodes[i], i).position(x: points[i].x, y: points[i].y + 15)
@@ -134,7 +135,7 @@ struct FluxView: View {
         }
     }
 
-    private func background(_ points: [CGPoint], count: Int) -> some View {
+    private func background(_ points: [CGPoint], count: Int, routes: [Route]) -> some View {
         Canvas { ctx, _ in
             for i in 0..<count {
                 let c = Flux.colors[i]
@@ -144,6 +145,18 @@ struct FluxView: View {
                     with: .radialGradient(
                         Gradient(colors: [c.opacity(0.22), c.opacity(0)]), center: p, startRadius: 0, endRadius: 85))
             }
+            // Keep the static wire strokes in the existing glow layer, outside the clock.
+            for link in routes {
+                if link.wire.live {
+                    for width in [14.0, 8, 4] {
+                        stroke(link.path, link.color.opacity(0.08), width, &ctx)
+                    }
+                    stroke(link.path, link.color.opacity(0.52), 1.5 + link.strength, &ctx)
+                } else {
+                    ctx.stroke(link.path, with: .color(Flux.ink.opacity(0.3)),
+                               style: StrokeStyle(lineWidth: 1, dash: [2, 5]))
+                }
+            }
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
 
@@ -152,6 +165,7 @@ struct FluxView: View {
         let path: Path
         let arrow: Path
         let strength: Double
+        var color: Color { Flux.colors[wire.b == 2 ? wire.a : wire.b] }
     }
 
     private func route(_ wire: Wire, _ points: [CGPoint]) -> Route {
@@ -193,33 +207,27 @@ struct FluxView: View {
         }.allowsHitTesting(false).accessibilityHidden(true)
     }
 
+    private func stroke(_ path: Path, _ tint: Color, _ width: Double, _ ctx: inout GraphicsContext) {
+        ctx.stroke(path, with: .color(tint), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+    }
+
     private func draw(_ link: Route, _ time: Double, _ ctx: inout GraphicsContext) {
         let wire = link.wire, route = link.path, strength = link.strength
-        let color = Flux.colors[wire.b == 2 ? wire.a : wire.b]
+        let color = link.color
         let cycles = strength > 0.7 ? 5.0 : strength > 0.42 ? 4.0 : 3.0
         let phase = (time * cycles / 6 + Double(wire.b) * 0.31).truncatingRemainder(dividingBy: 1)
-        func stroke(_ path: Path, _ tint: Color, _ width: Double) {
-            ctx.stroke(
-                path, with: .color(tint), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-        }
         func dot(_ p: CGPoint, _ r: CGFloat, _ tint: Color) {
             ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(tint))
         }
-        guard wire.live else {
-            ctx.stroke(route, with: .color(Flux.ink.opacity(0.3)), style: StrokeStyle(lineWidth: 1, dash: [2, 5]))
-            return
-        }
-        for n in [14.0, 8, 4] { stroke(route, color.opacity(0.08), n) }
-        stroke(route, color.opacity(0.52), 1.5 + strength)
         for n in 0..<9 {
             let tail = phase - Double(n) * 0.024
             guard tail > 0 else { continue }
-            stroke(route.trimmedPath(from: max(0, tail - 0.025), to: tail), color.opacity(1 - Double(n) / 10), 3.5)
+            stroke(route.trimmedPath(from: max(0, tail - 0.025), to: tail), color.opacity(1 - Double(n) / 10), 3.5, &ctx)
         }
         guard let center = route.trimmedPath(from: 0, to: max(0.0001, phase)).currentPoint else { return }
         dot(center, 7, color.opacity(0.23))
         dot(center, 3.5, color)
         dot(center, 1.8, .white)
-        stroke(link.arrow, Flux.ink, 1.5)
+        stroke(link.arrow, Flux.ink, 1.5, &ctx)
     }
 }

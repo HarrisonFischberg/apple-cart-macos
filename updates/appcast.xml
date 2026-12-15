@@ -7,16 +7,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <description>Apple Cart for Apple silicon Macs</description>
     <language>en</language>
     <item>
-      <title>Apple Cart 1.0 (2)</title>
-      <pubDate>Mon, 14 Dec 2026 06:30:24 +0000</pubDate>
-      <sparkle:version>2</sparkle:version>
-      <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
+      <title>Apple Cart 1.0.1 (3)</title>
+      <pubDate>Tue, 15 Dec 2026 09:06:33 GMT</pubDate>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description>Menu Bar settings are simpler. Quick Toggles has been removed without changing Finder or Dock preferences. Check for new versions in Settings → General.</description>
-      <enclosure url="https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/preview-1.0-2/AppleCart.dmg" sparkle:edSignature="UP/nuLx3Qw912oiu/cPccHvE/Pv+8k4wo0JJRY/YSh4uRPS1gbmr48+e5wAYcSDjIjwEK/2L9NtljDTwEkjsCg==" length="2956911" type="application/octet-stream"></enclosure>
+      <description>Settings stops updating after you close it. Apple Cart skips unnecessary fan sensor scans in system mode and redraws less of the Flux animation.</description>
+      <enclosure url="https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/1.0.1-3/AppleCart.dmg" sparkle:edSignature="RbSxqBfi2xpzeiKbWDLQxOI8eWo1RMtH2V/kgVwn7wSevQK7QMHimO1KLXiJOqDViRpqq58RMqRN/1uSfY5WBw==" length="3220482" type="application/octet-stream"></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: kH0ky/SZMeYaZCgxzO1EFEIRTtq7s1Kzc2EckTqmz912eo5MH5PIfPaRWAhNprydTbXcpYgojfQ6N2lnxLd4AA==
-length: 1383
+edSignature: HiMmArgwwRwSzo5hZ7dOt89rI4cvLoFOAd++ojncLMjnQf0qzF7WxOR7+M3CaEl6LXWLe+3+qCQoXAX5fIk5Dg==
+length: 1369
 -->

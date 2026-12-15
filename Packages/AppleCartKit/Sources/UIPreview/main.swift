@@ -72,7 +72,7 @@ MainActor.assumeIsolated {
         let st = DemoStore(); st.ids = [.battery, .system, .keepAwake, .clipboard, .volumeGuard, .fanSafeMode, route]
         let reg = FeatureRegistry(store: st)
         for id in FeatureID.allCases { reg.register(id) { DemoTool() } }
-        let p = PanelModel(); p.open(route)
+        let p = PanelModel(); p.open(route); p.isOpen = true
         return PanelView(launcher: LauncherModel(registry: reg, store: st), panel: p, openSettings: {}, collapse: {}, quit: {},
                          toolView: { _ in content },
                          chargeLimit: ChargeLimitSettings(defaults: UserDefaults(suiteName: "preview-limit-" + UUID().uuidString)!))
