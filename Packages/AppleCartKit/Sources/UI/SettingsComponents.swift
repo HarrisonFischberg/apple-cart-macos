@@ -79,6 +79,7 @@ extension FeatureID {
         case .keepAwake: "Prevent sleep for a set time."
         case .clipboard: "Search clipboard history on this Mac."
         case .copyText: "Select an area to copy its text."
+        case .micMute: "Mute the default microphone across apps with a global shortcut."
         case .volumeGuard: "Limit volume when switching audio outputs."
         case .fanSafeMode: "Choose automatic or manual fan speed."
         case .cleaningMode: "Lock the keyboard and trackpad for cleaning."

@@ -42,8 +42,8 @@ public enum SettingsSidebar {
     public static let groups: [SettingsGroup] = [
         SettingsGroup(title: "General", pages: [.general, .menuBar, .permissions]),
         SettingsGroup(title: "Battery", pages: [.tool(.battery)]),
-        SettingsGroup(title: "System", pages: [.tool(.system), .tool(.keepAwake), .tool(.volumeGuard),
-                                               .tool(.fanSafeMode)]),
+        SettingsGroup(title: "System", pages: [.tool(.keepAwake), .tool(.volumeGuard),
+                                               .tool(.micMute), .tool(.fanSafeMode)]),
         SettingsGroup(title: "Clipboard", pages: [.tool(.clipboard)]),
         SettingsGroup(title: "Screen", pages: [.tool(.copyText), .tool(.mouseMover), .tool(.cleaningMode)]),
         SettingsGroup(title: "About", pages: [.about]),

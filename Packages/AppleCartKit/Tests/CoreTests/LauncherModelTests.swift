@@ -15,8 +15,10 @@ private func make(enabled: [FeatureID], store: MemoryStore = MemoryStore()) -> (
     @Test func showsOnlyToolsThatAreOnInDefaultOrder() {
         let (launcher, _, _) = make(enabled: [.clipboard, .battery, .system])
         #expect(launcher.tiles == [.battery, .system, .clipboard])
-        let (empty, _, _) = make(enabled: [])
-        #expect(empty.tiles.isEmpty)
+        let (fresh, _, _) = make(enabled: [])
+        #expect(fresh.tiles == [.system])
+        let (upgrade, _, _) = make(enabled: [.clipboard])
+        #expect(upgrade.tiles == [.system, .clipboard])
     }
 
     @Test func reorderPersistsAcrossRelaunch() {

@@ -16,6 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         r.register(.battery) { [chargeLimiter, battery, ledRunner] in BatteryTool(limiter: chargeLimiter, battery: battery, led: ledRunner) }
         r.register(.system) { SystemTool() }
         r.register(.keepAwake) { [keepAwake] in KeepAwakeTool(keepAwake) }
+        r.register(.micMute) { [micMute, micShortcut, hotKeys, toast] in
+            MicMuteTool(mic: micMute, shortcut: micShortcut, keys: hotKeys, toast: toast)
+        }
         r.register(.volumeGuard) { [volumeGuard] in volumeGuard }
         r.register(.clipboard) { [clipboard, hotKeys] in ClipboardTool(clipboard, keys: hotKeys) }
         r.register(.copyText) { [screenReader, hotKeys] in ScreenReadTool(screenReader, keys: hotKeys, id: 2, key: kVK_ANSI_T) }
@@ -44,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let systemSampler = SystemSampler()
     // A fresh ChargeLimitSettings reads the saved limit (and Top Up) every check, so it is never stale.
     private let keepAwake = KeepAwake(chargeLimit: { ChargeLimitSettings().effectiveLimit })
+    private let micMute = MicMute()
+    private let micShortcut = MicShortcut()
     private let volumeGuard = VolumeGuard(audio: CoreAudioOutput(),
                                           maxPercent: { UserDefaults.standard.object(forKey: "volumeGuard.max") as? Int ?? 70 })
     private let updater = Updater()
@@ -115,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                                           openSettings: { [weak self] in self?.openSettings() },
                                           firstRun: FirstRunModel(store: store), readout: readoutSettings,
                                           chargeLimit: chargeLimit, chargeLimiter: chargeLimiter,
-                                          toolView: { [weak self, battery, chargeLimit, chargeLimiter, ledRunner, fanRunner, systemSampler, keepAwake, volumeGuard, cleaningMode, mouseMover, clipboard, screenReader] id, panel in
+                                          toolView: { [weak self, battery, chargeLimit, chargeLimiter, ledRunner, fanRunner, systemSampler, keepAwake, volumeGuard, micMute, micShortcut, cleaningMode, mouseMover, clipboard, screenReader] id, panel in
             switch id {
             case .battery: AnyView(BatteryView(sampler: battery, active: panel.isOpen && panel.route == .battery, limiter: chargeLimiter, chargeLimit: chargeLimit, led: ledRunner))
             case .system: AnyView(SystemView(sampler: systemSampler, active: panel.isOpen && panel.route == .system))
@@ -124,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 await fanRunner.refreshDisplay(using: FanTool.sample)
             })
             case .keepAwake: AnyView(KeepAwakeView(keepAwake: keepAwake))
+            case .micMute: AnyView(MicMuteView(mic: micMute, shortcut: micShortcut))
             case .volumeGuard: AnyView(VolumeGuardView(guardTool: volumeGuard))
             case .cleaningMode: AnyView(CleaningModeView(mode: cleaningMode, openAccessibility: { if !requestAccessibility() { NSWorkspace.shared.open(Permission.accessibility.settingsURL) } }))
             case .mouseMover: AnyView(MouseMoverView(mover: mouseMover, start: { [weak self] in self?.panelController?.close(); mouseMover.startSoon() }))
@@ -246,7 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 general: GeneralActions(updatesConfigured: updater.isConfigured, checkForUpdates: { [updater] in updater.checkForUpdates() },
                                         automaticChecks: { [updater] in updater.automaticChecks }, setAutomaticChecks: { [updater] in updater.automaticChecks = $0 },
                                         sendDebugLogs: { [weak self] in self?.sendDebugLogs() }, deleteAllData: { [weak self] in self?.deleteAllData() }),
-                tools: SettingsTools(clipboard: clipboard,
+                tools: SettingsTools(clipboard: clipboard, micShortcut: micShortcut,
                                      chargeLimit: chargeLimit, chargeLimiter: chargeLimiter, fanRunner: fanRunner, ledRunner: ledRunner,
                                      chargeHelper: ChargeHelperActions(
                                         install: { await ChargeHelperInstaller.install() },

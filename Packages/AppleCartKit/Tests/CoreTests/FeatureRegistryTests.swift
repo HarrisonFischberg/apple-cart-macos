@@ -4,10 +4,11 @@ import Testing
 
 @MainActor
 @Suite struct FeatureRegistryTests {
-    @Test func everythingIsOffByDefault() {
+    @Test func onlySystemIsOnByDefault() {
         let registry = FeatureRegistry(store: MemoryStore())
-        #expect(registry.enabled.isEmpty)
-        #expect(FeatureID.allCases.allSatisfy { !registry.isEnabled($0) && !registry.isActive($0) })
+        #expect(registry.enabled == [.system])
+        registry.register(.system) { FakeTool() }
+        #expect(registry.isActive(.system))
     }
 
     @Test func enablingStartsTheToolOnceAndDisablingStopsAndReleasesIt() async {
@@ -35,16 +36,16 @@ import Testing
     @Test func choicesSurviveRelaunchAndRestartTheTool() {
         let store = MemoryStore()
         let first = FeatureRegistry(store: store)
-        first.register(.system) { FakeTool() }
-        first.setEnabled(true, for: .system)
+        first.register(.clipboard) { FakeTool() }
+        first.setEnabled(true, for: .clipboard)
 
         let relaunched = FeatureRegistry(store: store)
-        #expect(relaunched.isEnabled(.system))
-        #expect(!relaunched.isActive(.system)) // not available until the tool is registered
+        #expect(relaunched.isEnabled(.clipboard))
+        #expect(!relaunched.isActive(.clipboard)) // not available until the tool is registered
         var created = 0
-        relaunched.register(.system) { created += 1; return FakeTool() }
+        relaunched.register(.clipboard) { created += 1; return FakeTool() }
         #expect(created == 1)
-        #expect(relaunched.isActive(.system))
+        #expect(relaunched.isActive(.clipboard))
     }
 
     @Test func aToolThatIsNotBuiltCannotBeSwitchedOn() {

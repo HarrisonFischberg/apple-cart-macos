@@ -7,7 +7,7 @@ public protocol Tool: AnyObject {
     func stop()
 }
 
-/// Every tool is off until the user turns it on. Turning one off stops it and releases it,
+/// System is built in. Switching an optional tool off stops it and releases it,
 /// so a tool that is off costs nothing (blueprint section 5, "Unload rule").
 @MainActor @Observable
 public final class FeatureRegistry {
@@ -19,7 +19,7 @@ public final class FeatureRegistry {
 
     public init(store: SettingsStore) {
         self.store = store
-        self.enabled = store.enabledFeatures()
+        self.enabled = store.enabledFeatures().union([.system])
     }
 
     /// Makes a tool available. If the user already had it on, it starts now (relaunch).

@@ -60,6 +60,9 @@ public final class ScreenReader {
         self.picker = picker; self.capturer = capturer; self.recognizer = recognizer; self.pasteboard = pasteboard; self.toast = toast
     }
 
+    /// Remove only the result shown in this tool. Clipboard history is managed separately.
+    public func deleteResult() { last = nil }
+
     /// Pick an area, read it, copy the result. The image is never saved.
     public func run() async {
         guard phase != .working else { return }
