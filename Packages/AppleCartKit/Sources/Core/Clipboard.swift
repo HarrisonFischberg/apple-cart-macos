@@ -50,9 +50,17 @@ public enum LinkCleaner {
     }
 
     public static func clean(_ s: String) -> String {
-        guard var c = url(s) else { return s }
-        let kept = c.queryItems?.filter { !($0.name.lowercased().hasPrefix("utm_") || exact.contains($0.name.lowercased())) }
-        c.queryItems = (kept?.isEmpty ?? true) ? nil : kept
+        guard var c = url(s), let query = c.percentEncodedQuery else { return s }
+        // Decode only names for matching. Re-encoding values can turn %2B into
+        // a literal +, which form decoders interpret as a space.
+        let fields = query.split(separator: "&", omittingEmptySubsequences: false)
+        let kept = fields.filter { field in
+            let encodedName = field.prefix { $0 != "=" }
+            guard let name = encodedName.removingPercentEncoding?.lowercased() else { return true }
+            return !name.hasPrefix("utm_") && !exact.contains(name)
+        }
+        guard kept.count != fields.count else { return s }
+        c.percentEncodedQuery = kept.isEmpty ? nil : kept.joined(separator: "&")
         return c.string ?? s
     }
 }

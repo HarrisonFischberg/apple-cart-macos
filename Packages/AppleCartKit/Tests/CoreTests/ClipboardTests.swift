@@ -187,6 +187,27 @@ private func make(_ b: FakeBoard, clock: Clock = Clock(), sleep: @escaping @Send
         #expect(LinkCleaner.clean("https://a.com/?q=swift") == "https://a.com/?q=swift")
     }
 
+    @Test func linkCleanerPreservesEncodedValuesAndQueryStructure() {
+        let link = "https://a.example/p?code=A%2BB%2F%3D&tag=1&tag=2&flag&empty=&q=a%26b%3Dc#part"
+        let tracked = link.replacingOccurrences(of: "&tag=1", with: "&%75TM_source=x&tag=1")
+        #expect(LinkCleaner.clean(tracked) == link)
+        #expect(LinkCleaner.clean(link) == link)
+        #expect(LinkCleaner.clean("https://a.example/?") == "https://a.example/?")
+        #expect(LinkCleaner.clean("https://a.example/?fbclid=z#part") == "https://a.example/#part")
+    }
+
+    @Test func cleaningSkipsClipboardWriteWhenThereAreNoTrackers() async {
+        let b = FakeBoard(); let (h, dir, _) = make(b)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        h.setCleanLinks(true)
+        let link = "https://a.example/?q=C%2B%2B"
+        b.copy(link)
+        let count = b.changeCount
+        h.check()
+        await h.flush()
+        #expect(b.changeCount == count && b.text == link && h.items.first?.text == link)
+    }
+
     @Test func cleanLinksRewritesTheClipboardOnceWhenOn() {
         let b = FakeBoard(); let (h, _, _) = make(b)
         b.copy("https://a.com/p?utm_source=x"); h.check()
