@@ -7,6 +7,18 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <description>Apple Cart for Apple silicon Macs</description>
     <language>en</language>
     <item>
+      <title>Apple Cart 1.0.2 (5)</title>
+      <pubDate>Wed, 16 Dec 2026 09:39:02 -0700</pubDate>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text">- Toggle the default microphone with Control–Option–Command–M on supported inputs.
+- Resize the popup, see the updated System panel, and clear text captured from the screen.
+- Clean tracking links without changing encoded search terms or rewriting an unchanged clipboard.
+</description>
+      <enclosure url="https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/1.0.2-5/AppleCart.dmg" sparkle:edSignature="TzTZWbPgXBWoZ3DvuBBv3KaumSs/f/kDYG+3TLs/NqU4yqS9m2oFonJeaPYWrjX7AlXOTF8eAVgubYA02orlDw==" length="3256795" type="application/octet-stream"></enclosure>
+    </item>
+    <item>
       <title>Apple Cart 1.0.1 (3)</title>
       <pubDate>Tue, 15 Dec 2026 09:06:33 GMT</pubDate>
       <sparkle:version>3</sparkle:version>
@@ -17,6 +29,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: HiMmArgwwRwSzo5hZ7dOt89rI4cvLoFOAd++ojncLMjnQf0qzF7WxOR7+M3CaEl6LXWLe+3+qCQoXAX5fIk5Dg==
-length: 1369
+edSignature: ePiS1u/0BJsJKQtwpHSs6sKca46aiiHEs3wugCXE5lGh8FrDNRsjvCSA/FH/ZNm6Tk2hyXUiuMH2zkojWLBxDg==
+length: 2305
 -->
