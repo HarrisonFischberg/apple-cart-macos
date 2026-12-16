@@ -61,31 +61,48 @@ final class HotKeyCenter {
     private var refs: [UInt32: EventHotKeyRef] = [:]
     private var actions: [UInt32: @MainActor () -> Void] = [:]
     private var handler: EventHandlerRef?
+    private var held: Set<UInt32> = []
 
-    func add(id: UInt32, key: Int, _ action: @escaping @MainActor () -> Void) {
+    @discardableResult
+    func add(id: UInt32, key: Int, allowRepeat: Bool = true, _ action: @escaping @MainActor () -> Void) -> Bool {
         install()
         remove(id: id)
+        guard handler != nil else { return false }
         var ref: EventHotKeyRef?
-        RegisterEventHotKey(UInt32(key), UInt32(controlKey | optionKey | cmdKey), EventHotKeyID(signature: OSType(0x41434152), id: id),
+        let status = RegisterEventHotKey(UInt32(key), UInt32(controlKey | optionKey | cmdKey), EventHotKeyID(signature: OSType(0x41434152), id: id),
                             GetApplicationEventTarget(), 0, &ref)
-        if let ref { refs[id] = ref; actions[id] = action }
+        guard status == noErr, let ref else { return false }
+        refs[id] = ref
+        actions[id] = { [weak self] in
+            if allowRepeat || self?.held.insert(id).inserted == true { action() }
+        }
+        return true
     }
 
     func remove(id: UInt32) {
         if let r = refs.removeValue(forKey: id) { UnregisterEventHotKey(r) }
         actions[id] = nil
+        held.remove(id)
     }
 
     private func install() {
         guard handler == nil else { return }
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        // A held mute key must never toggle back on through keyboard repeat.
+        var specs = [kEventHotKeyPressed, kEventHotKeyReleased].map {
+            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
+        }
         InstallEventHandler(GetApplicationEventTarget(), { _, event, userData in
             var hk = EventHotKeyID()
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
             guard let userData else { return noErr }
             let center = Unmanaged<HotKeyCenter>.fromOpaque(userData).takeUnretainedValue()
-            DispatchQueue.main.async { MainActor.assumeIsolated { center.actions[hk.id]?() } }
+            let id = hk.id
+            let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
+            DispatchQueue.main.async {
+                if released { center.held.remove(id) }
+                else { center.actions[id]?() }
+            }
             return noErr
-        }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
+        }, 2, &specs, Unmanaged.passUnretained(self).toOpaque(), &handler)
     }
 }

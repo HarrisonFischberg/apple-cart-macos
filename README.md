@@ -20,6 +20,14 @@ For heat protection, install the helper in **Settings → Battery**. If macOS re
 
 This snapshot includes the Swift source, privileged helper, tests and build configuration. Screenshots show example readings.
 
+## In the current source
+
+System appears in the popup by default. Drag either bottom corner to resize the popup. In **Copy text from screen**, the trash button clears the displayed result and leaves the clipboard and its history intact.
+
+Enable **Settings → System → Mic Mute** and press **Control–Option–Command–M** to mute or unmute the macOS default input. You can choose K or U with the same modifiers, turn off the shortcut, or use the popup button.
+
+Mic Mute uses the device’s Core Audio mute control. It affects every app using that input. Check that your voice app uses the same microphone and that Apple Cart confirms **Muted**. A different input has its own mute state. Quitting Apple Cart leaves the device setting unchanged. Devices without a writable mute control show as unavailable.
+
 ## A closer look
 
 - **Battery** lets you set a charge limit, top up for a trip and review seven days of readings. The shield opens the protection dashboard. It shows the requested target alongside the limit reported by macOS.

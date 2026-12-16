@@ -35,7 +35,7 @@ struct FirstRunView: View {
             if model.step == 0 {
                 ToolEmblem(symbol: "leaf.fill")
                 Text("Your menu bar, your tools").font(.title2.bold())
-                Text("Keep your Mac awake, manage charging or find something you copied. Only the tools you turn on will run.")
+                Text("System is ready to show CPU and memory use. Choose more tools to manage charging, keep your Mac awake or find something you copied.")
                     .foregroundStyle(Palette.secondary).lineSpacing(3)
                 Button("Choose tools in Settings", action: openSettings)
                     .buttonStyle(.plain).foregroundStyle(Palette.accent).fontWeight(.semibold).padding(6)

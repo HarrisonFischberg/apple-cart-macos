@@ -5,16 +5,18 @@ import SwiftUI
 /// The tools' own models that the Settings window needs for options.
 public struct SettingsTools {
     public var clipboard: ClipboardHistory
+    public var micShortcut: MicShortcut?
     public var chargeLimit: ChargeLimitSettings?
     public var chargeLimiter: ChargeLimiter?
     public var chargeHelper: ChargeHelperActions?
     public var battery: BatterySampler?
     public var fanRunner: FanRunner?
     public var ledRunner: LEDRunner?
-    public init(clipboard: ClipboardHistory,
+    public init(clipboard: ClipboardHistory, micShortcut: MicShortcut? = nil,
                 chargeLimit: ChargeLimitSettings? = nil, chargeLimiter: ChargeLimiter? = nil, fanRunner: FanRunner? = nil,
                 ledRunner: LEDRunner? = nil, chargeHelper: ChargeHelperActions? = nil, battery: BatterySampler? = nil) {
         self.clipboard = clipboard
+        self.micShortcut = micShortcut
         self.chargeLimit = chargeLimit; self.chargeLimiter = chargeLimiter; self.chargeHelper = chargeHelper; self.battery = battery
         self.fanRunner = fanRunner; self.ledRunner = ledRunner
     }
@@ -100,6 +102,8 @@ struct ToolSettingsPage: View {
         case .cleaningMode: CleaningOptions()
         case .mouseMover: MouseMoverOptionsCard()
         case .volumeGuard: VolumeOptions()
+        case .micMute:
+            if let shortcut = tools.micShortcut { MicMuteOptions(shortcut: shortcut) }
         case .system, .copyText: EmptyView()
         case .fanSafeMode:
             if let runner = tools.fanRunner { FanOptions(settings: runner.settings) } else { note("Fan speed is set from the panel.") }

@@ -27,7 +27,7 @@ public struct SettingsView: View {
         self.tools = tools
         self.glyphStyle = glyphStyle
         self.open = open
-        _page = State(initialValue: initialPage ?? SettingsSelection().load())
+        _page = State(initialValue: initialPage.flatMap { SettingsPage(id: $0.id) } ?? SettingsSelection().load())
     }
 
     public var body: some View {
@@ -46,7 +46,7 @@ public struct SettingsView: View {
             HStack {
                 Label("Apple Cart", systemImage: "leaf.fill").font(.headline)
                 Spacer()
-                Text("\(registry.enabled.count) on").font(.caption).foregroundStyle(Palette.secondary)
+                Text("\(registry.enabled.subtracting([.system]).count) on").font(.caption).foregroundStyle(Palette.secondary)
             }.padding(.horizontal, 16).padding(.top, 18)
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Palette.secondary)
@@ -120,6 +120,7 @@ public struct SettingsView: View {
         case .tool(.battery): "charge limit sailing top up discharge helper magsafe energy heat protection temperature history alerts monitor only cpu percentage"
         case .tool(.clipboard): "history clear tracking links retention ignore exclude pin paste"
         case .tool(.fanSafeMode): "manual speed helper restart sleep temperature"
+        case .tool(.micMute): "microphone audio input mute unmute shortcut hotkey"
         case .tool(.mouseMover): "idle speed black screen screensaver burn-in"
         default: ""
         }

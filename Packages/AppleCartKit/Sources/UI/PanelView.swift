@@ -9,6 +9,7 @@ extension FeatureID {
         case .keepAwake: "cup.and.saucer"
         case .clipboard: "doc.on.clipboard"
         case .copyText: "text.viewfinder"
+        case .micMute: "mic.slash"
         case .volumeGuard: "speaker.wave.2"
         case .fanSafeMode: "fan"
         case .cleaningMode: "keyboard"
@@ -29,7 +30,7 @@ public struct PanelView: View {
     let openSettings: () -> Void
     let collapse: () -> Void
     let quit: () -> Void
-    let resizeChanged: () -> Void
+    let resizeChanged: (_ fromLeft: Bool) -> Void
     let resizeEnded: () -> Void
     let toolView: (FeatureID) -> AnyView?
     let firstRun: FirstRunModel?
@@ -38,11 +39,13 @@ public struct PanelView: View {
     let chargeLimiter: ChargeLimiter?
 
     @State private var hovered: FeatureID?
+    @State private var hoveredGrip: HorizontalEdge?
+    @Environment(\.layoutDirection) private var layoutDirection
     @FocusState private var focused: FeatureID?
 
     public init(launcher: LauncherModel, panel: PanelModel,
                 openSettings: @escaping () -> Void, collapse: @escaping () -> Void, quit: @escaping () -> Void,
-                resizeChanged: @escaping () -> Void = {}, resizeEnded: @escaping () -> Void = {},
+                resizeChanged: @escaping (_ fromLeft: Bool) -> Void = { _ in }, resizeEnded: @escaping () -> Void = {},
                 toolView: @escaping (FeatureID) -> AnyView? = { _ in nil },
                 firstRun: FirstRunModel? = nil, readout: ReadoutSettings? = nil,
                 chargeLimit: ChargeLimitSettings? = nil, chargeLimiter: ChargeLimiter? = nil) {
@@ -97,19 +100,27 @@ public struct PanelView: View {
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.12)).allowsHitTesting(false))
         .onChange(of: launcher.allTiles, initial: true) { _, visible in panel.reconcile(visible) }
         .onExitCommand { collapse() }
-        .overlay(alignment: .bottomTrailing) { resizeGrip }
+        .overlay(alignment: .bottomLeading) { resizeGrip(.leading) }
+        .overlay(alignment: .bottomTrailing) { resizeGrip(.trailing) }
     }
 
-    /// Drag the corner to make the panel the size you like; the size is remembered. The window's edges resize it too.
-    private var resizeGrip: some View {
-        Image(systemName: "line.3.horizontal").rotationEffect(.degrees(-45))
-            .font(.system(size: 9, weight: .bold)).foregroundStyle(Palette.secondary.opacity(0.7))
-            .frame(width: 22, height: 22).contentShape(Rectangle())
-            .pointerStyle(.frameResize(position: .bottomTrailing))
+    /// Either corner works even when the menu bar item is against a screen edge.
+    private func resizeGrip(_ edge: HorizontalEdge) -> some View {
+        let fromLeft = (edge == .leading) == (layoutDirection == .leftToRight)
+        return Image(systemName: "line.3.horizontal")
+            .font(.system(size: 13, weight: .bold))
+            .rotationEffect(.degrees(fromLeft ? 45 : -45))
+            .foregroundStyle(hoveredGrip == edge ? Palette.accent : Palette.secondary)
+            .frame(width: 36, height: 32).contentShape(Rectangle())
+            .pointerStyle(.frameResize(position: edge == .leading ? .bottomLeading : .bottomTrailing))
+            .onHover { inside in
+                if inside { hoveredGrip = edge }
+                else if hoveredGrip == edge { hoveredGrip = nil }
+            }
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                .onChanged { _ in resizeChanged() }
+                .onChanged { _ in resizeChanged(fromLeft) }
                 .onEnded { _ in resizeEnded() })
-            .padding(4)
+            .help("Drag to resize the panel")
             .accessibilityLabel("Resize the panel")
             .accessibilityHint("Drag to change the size. The size is remembered.")
     }

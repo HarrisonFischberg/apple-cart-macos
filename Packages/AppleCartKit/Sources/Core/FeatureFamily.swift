@@ -18,7 +18,7 @@ public extension FeatureID {
     var family: FeatureFamily {
         switch self {
         case .battery: .battery
-        case .system, .keepAwake, .volumeGuard, .fanSafeMode: .system
+        case .system, .keepAwake, .volumeGuard, .micMute, .fanSafeMode: .system
         case .clipboard, .copyText: .clipboard
         case .cleaningMode, .notifications, .mouseMover: .tools
         }

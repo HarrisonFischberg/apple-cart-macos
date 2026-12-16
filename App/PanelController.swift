@@ -74,6 +74,7 @@ final class PanelController {
 
     func close() {
         guard isShown else { return }
+        if dragStart != nil { resizeDragEnded() }
         window?.orderOut(nil)
         removeMonitors()
         panel.panelDidClose(launcher: launcher)
@@ -90,16 +91,19 @@ final class PanelController {
 
     private var dragStart: (frame: NSRect, mouse: NSPoint)?
 
-    /// The corner grip: the top-left corner stays put, the bottom-right follows the pointer. Never below the normal size.
-    private func resizeDragged() {
+    /// Keep the opposite top corner fixed while dragging either bottom corner.
+    private func resizeDragged(fromLeft: Bool) {
         guard let win = window else { return }
         if dragStart == nil { dragStart = (win.frame, NSEvent.mouseLocation); LiveResize.shared.active = true }
         guard let start = dragStart else { return }
         let visible = (win.screen ?? NSScreen.main)?.visibleFrame ?? .zero
         let m = NSEvent.mouseLocation
-        let w = min(max(start.frame.width + (m.x - start.mouse.x), PanelView.size.width), visible.maxX - start.frame.minX - 8)
-        let h = min(max(start.frame.height + (start.mouse.y - m.y), PanelView.size.height), start.frame.maxY - visible.minY - 8)
-        win.setFrame(NSRect(x: start.frame.minX, y: start.frame.maxY - h, width: w, height: h), display: true)
+        let room = fromLeft ? start.frame.maxX - visible.minX : visible.maxX - start.frame.minX
+        let dx = fromLeft ? start.mouse.x - m.x : m.x - start.mouse.x
+        let w = max(PanelView.size.width, min(start.frame.width + dx, room - 8, win.contentMaxSize.width))
+        let h = max(PanelView.size.height, min(start.frame.height + start.mouse.y - m.y, start.frame.maxY - visible.minY - 8, win.contentMaxSize.height))
+        let x = fromLeft ? start.frame.maxX - w : start.frame.minX
+        win.setFrame(NSRect(x: x, y: start.frame.maxY - h, width: w, height: h), display: true)
     }
 
     private func resizeDragEnded() {
@@ -116,7 +120,7 @@ final class PanelController {
                              openSettings: { [weak self] in self?.close(); self?.openSettings() },
                              collapse: { [weak self] in self?.close() },
                              quit: { NSApp.terminate(nil) },
-                             resizeChanged: { [weak self] in self?.resizeDragged() },
+                             resizeChanged: { [weak self] fromLeft in self?.resizeDragged(fromLeft: fromLeft) },
                              resizeEnded: { [weak self] in self?.resizeDragEnded() },
                              toolView: { [panel, toolViewFactory] id in
                                  // Remember the tab, but release hidden views and their transient data.

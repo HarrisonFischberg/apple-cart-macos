@@ -189,7 +189,16 @@ public struct ScreenReadView: View {
 
     private func card(_ title: String, _ body: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: "checkmark.circle").font(.system(size: 13, weight: .medium))
+            HStack {
+                Label(title, systemImage: "checkmark.circle").font(.system(size: 13, weight: .medium))
+                Spacer()
+                Button(role: .destructive, action: reader.deleteResult) {
+                    Image(systemName: "trash").frame(width: 32, height: 32).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Delete result from this page")
+                .help("Delete this result from the page. The clipboard and its history stay unchanged.")
+            }
             Text(body).lineLimit(8).textSelection(.enabled)
         }
         .toolCard()

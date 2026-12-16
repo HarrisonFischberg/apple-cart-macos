@@ -5,10 +5,10 @@ import Testing
 @Suite struct SettingsSidebarTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: "settings-sidebar-" + UUID().uuidString)! }
 
-    @Test func everyToolAppearsOnceExceptNotifications() {
+    @Test func eachConfigurableToolAppearsOnce() {
         let tools = SettingsSidebar.pages.compactMap { page -> FeatureID? in if case .tool(let f) = page { f } else { nil } }
         #expect(Set(tools).count == tools.count)
-        #expect(Set(tools) == Set(FeatureID.allCases).subtracting([.notifications]))
+        #expect(Set(tools) == Set(FeatureID.allCases).subtracting([.notifications, .system]))
     }
 
     @Test func pageIDsAreUniqueAndRoundTrip() {
@@ -46,6 +46,8 @@ import Testing
 
     @Test func unknownSavedPageFallsBackToGeneral() {
         let d = defaults()
+        d.set("tool.system", forKey: "settings.page")
+        #expect(SettingsSelection(defaults: d).load() == .general)
         d.set("tool.gone", forKey: "settings.page")
         #expect(SettingsSelection(defaults: d).load() == .general)
         d.set("tool.notifications", forKey: "settings.page") // real id, but not in the sidebar

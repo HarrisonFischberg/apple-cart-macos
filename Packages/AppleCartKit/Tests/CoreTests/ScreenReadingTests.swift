@@ -46,6 +46,15 @@ private struct FakeRecognizer: ImageRecognizing {
         #expect(b.text == "hi there" && r.last == .text("hi there") && toasts == ["Copied text."] && r.phase == .idle)
     }
 
+    @Test func deletingResultLeavesTheClipboardAlone() async {
+        let b = Board()
+        let r = ScreenReader(picker: FakePicker(), capturer: FakeCapture(), recognizer: FakeRecognizer(t: "hello"), pasteboard: b, toast: { _ in })
+        await r.run()
+        #expect(r.last == .text("hello"))
+        r.deleteResult()
+        #expect(r.last == nil && b.text == "hello" && b.changeCount == 1)
+    }
+
     @Test func nothingFoundLeavesTheClipboardAlone() async {
         let b = Board(); b.text = "keep"; var toasts: [String] = []
         let r = ScreenReader(picker: FakePicker(), capturer: FakeCapture(), recognizer: FakeRecognizer(), pasteboard: b, toast: { toasts.append($0) })
