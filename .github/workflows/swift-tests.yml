@@ -1,0 +1,35 @@
+name: Swift tests
+
+# Runs the AppleCartKit package tests on a macOS runner, so changes made away from a Mac still get compiled and tested.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: swift --version
+      - name: Build and test AppleCartKit
+        run: swift test --package-path Packages/AppleCartKit
+      - name: Locate SwiftPM modules
+        run: |
+          MODS=$(swift build --package-path Packages/AppleCartKit --show-bin-path)
+          if [ -e "$MODS/Modules/Core.swiftmodule" ]; then MODS="$MODS/Modules"; fi
+          test -e "$MODS/Core.swiftmodule"
+          echo "MODS=$MODS" >> "$GITHUB_ENV"
+      - name: Type-check the app's macOS charge limit client
+        run: |
+          swiftc -typecheck -swift-version 6 -warnings-as-errors -target arm64-apple-macos26.0 -I "$MODS" App/PowerUINativeChargeLimit.swift
+      - name: Type-check the helper client and the helper entry point (Debug and Release signing paths)
+        run: |
+          for DEF in "-D DEBUG" ""; do
+            swiftc -typecheck -swift-version 6 -warnings-as-errors -target arm64-apple-macos26.0 -I "$MODS" $DEF App/HelperChargeController.swift
+            swiftc -typecheck -swift-version 6 -warnings-as-errors -target arm64-apple-macos26.0 -I "$MODS" $DEF Helper/main.swift
+          done
