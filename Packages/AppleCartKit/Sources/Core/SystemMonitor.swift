@@ -253,7 +253,7 @@ public final class SystemSampler {
     public func release(_ name: String) {
         holders.remove(name)
         guard holders.isEmpty, timer != nil else { return }
-        timer?.cancel(); timer = nil; last = nil; hasRates = false
+        timer?.cancel(); timer = nil; last = nil; latest = nil; hasRates = false
         // A graph that resumes after a gap would join two unrelated stretches, so history starts over.
         cpuHistory.clear(); gpuHistory.clear(); memoryHistory.clear()
         cpuApps = []; gpuApps = []; memoryApps = []

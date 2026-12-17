@@ -117,7 +117,11 @@ final class FakeSystemSource: SystemSource, @unchecked Sendable {
         s.hold("view")
         for _ in 0..<100 where s.latest == nil { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(s.latest?.gpuPercent == 10 && !s.gpuHistory.values.isEmpty)
+        s.hold("other")
+        s.release("other")
+        #expect(s.isSampling && s.latest?.gpuPercent == 10)
         s.release("view")
+        #expect(s.latest == nil)
         #expect(!s.isSampling && s.gpuHistory.values.isEmpty)
     }
 
