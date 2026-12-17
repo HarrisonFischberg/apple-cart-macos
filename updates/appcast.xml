@@ -7,6 +7,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <description>Apple Cart for Apple silicon Macs</description>
     <language>en</language>
     <item>
+      <title>Apple Cart 1.0.3 (6)</title>
+      <pubDate>Thu, 17 Dec 2026 09:52:08 -0700</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.0.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text">The System panel now clears the previous reading when monitoring stops, so reopening it starts with fresh data.
+</description>
+      <enclosure url="https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/1.0.3-6/AppleCart.dmg" sparkle:edSignature="wQTK/1CNWFi/I3rdEeRZXlorXHVpElCpFo09k7eIejdACRc0lHD01fAsNSk6BkOY4KKIuDGhMyXQN73tGuL7BA==" length="3254377" type="application/octet-stream"></enclosure>
+    </item>
+    <item>
       <title>Apple Cart 1.0.2 (5)</title>
       <pubDate>Wed, 16 Dec 2026 09:39:02 -0700</pubDate>
       <sparkle:version>5</sparkle:version>
@@ -29,6 +39,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: ePiS1u/0BJsJKQtwpHSs6sKca46aiiHEs3wugCXE5lGh8FrDNRsjvCSA/FH/ZNm6Tk2hyXUiuMH2zkojWLBxDg==
-length: 2305
+edSignature: wW9detiZDRuEkHYoHF9ute++Eq83ZNlBF19xHpYbUBv0czerZZ0wzL20G3FeyYOTD7+kgKZ1AxUasNIpFvzEDA==
+length: 3075
 -->
