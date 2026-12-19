@@ -27,6 +27,23 @@ private func make(_ b: FakeBoard, clock: Clock = Clock(), sleep: @escaping @Send
 
 @MainActor
 @Suite struct ClipboardTests {
+    @Test func clockRollbackReordersCopiesAndPreservesPinnedSearchResults() async {
+        let board = FakeBoard(), clock = Clock()
+        let (history, dir, _) = make(board, clock: clock)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        board.copy("match newest"); history.check()
+        clock.t.addTimeInterval(-60)
+        board.copy("match older"); history.check()
+        history.togglePin(history.items[1])
+        board.copy("other"); history.check()
+        #expect(history.items.map(\.text) == ["match newest", "other", "match older"])
+        #expect(history.search(" MATCH ").map(\.text) == ["match older", "match newest"])
+        clock.t.addTimeInterval(8 * 86_400)
+        board.copy("fresh"); history.check()
+        #expect(history.items.map(\.text) == ["fresh", "match older"])
+        await history.flush()
+    }
+
     @Test func burstAndUndoSaveOnlyTheLatestState() async throws {
         let board = FakeBoard()
         let (history, dir, defaults) = make(board)

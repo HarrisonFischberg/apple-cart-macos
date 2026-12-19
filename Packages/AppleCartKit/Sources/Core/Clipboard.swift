@@ -184,8 +184,9 @@ public final class ClipboardHistory: Tool {
     // MARK: Actions
     public func search(_ q: String) -> [ClipItem] {
         let t = q.trimmingCharacters(in: .whitespaces)
-        let all = items.sorted { ($0.pinned ? 1 : 0, $0.copiedAt) > ($1.pinned ? 1 : 0, $1.copiedAt) }
-        return t.isEmpty ? all : all.filter { $0.text?.localizedCaseInsensitiveContains(t) ?? false }
+        var matches = t.isEmpty ? items : items.filter { $0.text?.localizedCaseInsensitiveContains(t) ?? false }
+        matches.sort { ($0.pinned ? 1 : 0, $0.copiedAt) > ($1.pinned ? 1 : 0, $1.copiedAt) }
+        return matches
     }
 
     public func imageURL(_ item: ClipItem) -> URL? { item.imageFile.map { folder.appendingPathComponent($0) } }
@@ -281,6 +282,12 @@ public final class ClipboardHistory: Tool {
     private func prune(sweep: Bool = false) {
         guard historyReadable else { return }
         let cutoff = now().addingTimeInterval(-Double(retentionDays) * 86_400)
+        // New copies normally arrive in order and fit the retention limits.
+        // Undo or a clock change can break that order, so check before skipping the sort.
+        if !sweep && !needsPruning(cutoff: cutoff) {
+            save()
+            return
+        }
         var kept: [ClipItem] = [], expired: [ClipItem] = [], unpinned = 0
         for item in items.sorted(by: { $0.copiedAt > $1.copiedAt }) {
             if item.pinned { kept.append(item); continue }
@@ -299,6 +306,19 @@ public final class ClipboardHistory: Tool {
             }
         }
         save(removing: expired)
+    }
+
+    private func needsPruning(cutoff: Date) -> Bool {
+        var previous: Date?
+        var unpinned = 0
+        for item in items {
+            if let previous, item.copiedAt > previous { return true }
+            previous = item.copiedAt
+            if item.pinned { continue }
+            unpinned += 1
+            if item.copiedAt < cutoff || unpinned > Self.maxUnpinned { return true }
+        }
+        return false
     }
 
     private func removeUnusedImages() {
