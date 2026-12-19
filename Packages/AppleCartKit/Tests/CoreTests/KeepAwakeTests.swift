@@ -78,16 +78,12 @@ private final class Counter: @unchecked Sendable {
     }
 
     @Test func lowBatteryEndsItOnlyWhenUnplugged() async {
-        let fake = FakeAssertions()
-        let k = KeepAwake(assertions: fake, readBattery: { battery(percent: 15, plugged: true) }, checkEvery: .milliseconds(10))
-        k.start(.init(stopBelowPercent: 20))
-        try? await Task.sleep(for: .milliseconds(100))
+        let options = KeepAwakeOptions(stopBelowPercent: 20)
+        let (k, _) = await run(options, [battery(percent: 15, plugged: true)])
         #expect(k.isActive)
         k.stop()
 
-        let k2 = KeepAwake(assertions: fake, readBattery: { battery(percent: 15, plugged: false) }, checkEvery: .milliseconds(10))
-        k2.start(.init(stopBelowPercent: 20))
-        try? await Task.sleep(for: .milliseconds(100))
+        let (k2, fake) = await run(options, [battery(percent: 15, plugged: false)])
         #expect(!k2.isActive && fake.live.isEmpty && k2.lastStopReason == "Battery reached 20%")
     }
 

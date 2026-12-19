@@ -3,6 +3,8 @@ name: Swift tests
 # Runs the AppleCartKit package tests on a macOS runner, so changes made away from a Mac still get compiled and tested.
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
