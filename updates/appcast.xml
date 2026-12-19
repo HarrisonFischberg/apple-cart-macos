@@ -7,6 +7,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <description>Apple Cart for Apple silicon Macs</description>
     <language>en</language>
     <item>
+      <title>Apple Cart 1.0.4 (7)</title>
+      <pubDate>Sat, 19 Dec 2026 15:16:48 -0700</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>1.0.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text">Clipboard history now skips unnecessary sorting when you copy, and search sorts only matching clips.
+</description>
+      <enclosure url="https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/1.0.4-7/AppleCart.dmg" sparkle:edSignature="50SylMxXn8hvIhU7voaUMuYL8Ffp87D3i157wCdE93OiCE3XWBO5u4++X8XgO7HQT8imhIVZcs/5cH1Joj8KCw==" length="3254722" type="application/octet-stream"></enclosure>
+    </item>
+    <item>
       <title>Apple Cart 1.0.3 (6)</title>
       <pubDate>Thu, 17 Dec 2026 09:52:08 -0700</pubDate>
       <sparkle:version>6</sparkle:version>
@@ -39,6 +49,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: wW9detiZDRuEkHYoHF9ute++Eq83ZNlBF19xHpYbUBv0czerZZ0wzL20G3FeyYOTD7+kgKZ1AxUasNIpFvzEDA==
-length: 3075
+edSignature: hFAaITJsBSQ5BMAjfeuDkQfY/aGEj1nj+dPC0xyfXkZ16FdOFoYrRCtOXAPg4J6FdssgOtjTI+NKE3ZxCf7uCA==
+length: 3834
 -->

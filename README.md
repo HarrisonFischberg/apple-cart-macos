@@ -12,7 +12,7 @@
 
 ## [Download Apple Cart for Mac (.dmg)](https://github.com/HarrisonFischberg/apple-cart-macos/releases/latest/download/AppleCart.dmg)
 
-**Apple Cart 1.0.1 · Build 3** requires an Apple silicon Mac running macOS 26 or later. Signed by Rare Creatures LLC and notarized by Apple. [Release notes and checksum](https://github.com/HarrisonFischberg/apple-cart-macos/releases/tag/1.0.1-3).
+**Apple Cart 1.0.4 · Build 7** requires an Apple silicon Mac running macOS 26 or later. Signed by Rare Creatures LLC and notarized by Apple. [Release notes and checksum](https://github.com/HarrisonFischberg/apple-cart-macos/releases/tag/1.0.4-7).
 
 Open the disk image, drag AppleCart to Applications and launch it there. Look for the menu bar icon. Enable the tools you want in Settings. If you have build 1, install this DMG manually once. In build 2 or later, open **Settings → General → Check now** to check for signed updates. Automatic checks are optional and off by default.
 
