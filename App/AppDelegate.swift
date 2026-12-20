@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         // AppKit versions that ignore this hint retain their standard outside margins.
         UserDefaults.standard.register(defaults: ["NSStatusItemSpacing": 4])
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.image = NSImage(systemSymbolName: "battery.75percent", accessibilityDescription: "Apple Cart")
+        item.button?.image = NSImage(systemSymbolName: MenuBarReadout.symbol(for: nil), accessibilityDescription: "Apple Cart")
         item.button?.target = self
         item.button?.action = #selector(statusItemClicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])

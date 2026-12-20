@@ -4,8 +4,7 @@ import UI
 import Observation
 import os
 
-/// Keeps the menu bar icon and text current. Holds the battery sampler only while the Battery tool is on
-/// and a text readout is chosen; otherwise the icon is static and nothing samples.
+/// Keeps the menu bar icon and text current. Holds the battery sampler only while the Battery tool is on, including icon-only mode.
 @MainActor
 final class StatusReadout {
     private let item: NSStatusItem?
@@ -42,8 +41,9 @@ final class StatusReadout {
 
     private func track() {
         let wanted = withObservationTracking {
-            let on = registry.isEnabled(.battery) && !settings.items.isEmpty
-            if on { _ = sampler.latest }
+            let on = registry.isEnabled(.battery)
+            if on { _ = sampler.currentReading }
+            _ = settings.items
             _ = settings.spacing
             _ = settings.showGlyph
             sampler.interval = .seconds(settings.updateSeconds)
@@ -56,17 +56,14 @@ final class StatusReadout {
             holding = wanted
             wanted ? sampler.hold("menuBar") : sampler.release("menuBar")
         }
-        let reading = wanted ? sampler.latest : nil
-        // Percent text first, then the battery glyph (the glyph carries the plug / bolt / pause state).
-        let parts = MenuBarItem.segments(settings.items, for: reading)
-        let glyph = reading == nil ? BatteryGlyph(level: 0.75, badge: .none) : MenuBarReadout.glyph(for: reading)
-        let display = Presentation(parts: parts, glyph: settings.showGlyph || parts.isEmpty ? glyph : nil,
-                                   style: glyphStyle.style, spacing: settings.spacing)
+        let reading = wanted ? sampler.currentReading : nil
+        let (parts, glyph) = settings.content(for: reading)
+        let display = Presentation(parts: parts, glyph: glyph, style: glyphStyle.style, spacing: settings.spacing)
         // A fresh timestamp need not trigger a new image, text layout and menu bar resize.
         // The protection loop may read faster than the menu preference. Still show
         // plug, charge and settings changes at once.
         let now = Date()
-        let badge = reading == nil ? nil : glyph.badge
+        let badge = reading.map { MenuBarReadout.glyph(for: $0).badge }
         let settingsChanged = settings.items != lastItems || settings.updateSeconds != lastInterval
             || display.spacing != presented?.spacing || display.style != presented?.style
             || (display.glyph == nil) != (presented?.glyph == nil)
@@ -78,7 +75,9 @@ final class StatusReadout {
         guard display != presented else { return }
         lastRender = now
         presented = display
-        button?.image = display.glyph.map { BatteryGlyphImage.make($0, style: display.style) }
+        button?.image = reading == nil
+            ? NSImage(systemSymbolName: MenuBarReadout.symbol(for: nil), accessibilityDescription: "Apple Cart")
+            : glyph.map { BatteryGlyphImage.make($0, style: display.style) }
         BatterySampler.log.debug("status icon updated plugged=\(reading?.isPluggedIn ?? false)")
         // The item spacing is a kern on the gap between values, and between the text and the icon.
         // The text is a touch smaller than the system size so the larger battery leads.

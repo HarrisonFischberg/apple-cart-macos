@@ -17,8 +17,13 @@ extension ChargeLimitState {
         running && lastSample.map { abs(now.timeIntervalSince($0)) <= 15 } == true
     }
 
+    func recentLimit(at now: Date) -> NativeLimitReading? {
+        guard let checkedAt, abs(now.timeIntervalSince(checkedAt)) <= 45 else { return nil }
+        return observed
+    }
+
     public func systemLimit(at now: Date) -> String {
-        guard let observed, let checkedAt, abs(now.timeIntervalSince(checkedAt)) <= 45 else { return "Unverified" }
+        guard let observed = recentLimit(at: now) else { return "Unverified" }
         if observed.overrideActive == true { return "Temporary override" }
         if !observed.enabled { return "Off" }
         guard let value = observed.limit else { return "Unverified" }
@@ -48,7 +53,7 @@ extension ChargeLimitState {
         if chargingNotResumed { return Self.notResumedText }
         if chargingAboveTarget {
             if gaugingDetected { return "macOS logged a calibration request and suspended the limit." }
-            if observed?.overrideActive == true { return "Charging past the limit during a macOS override." }
+            if recentLimit(at: time)?.overrideActive == true { return "Charging past the limit during a macOS override." }
             return "Charging above \(target)%. The cause is unconfirmed."
         }
         if settings.heatProtection {
@@ -57,7 +62,7 @@ extension ChargeLimitState {
         }
         if commandFailed || waitingForWake { return reasonText }
         if native {
-            if observed?.overrideActive == true { return "macOS reports a temporary charge override." }
+            if recentLimit(at: time)?.overrideActive == true { return "macOS reports a temporary charge override." }
             if unverified || checkedAt.map({ abs(time.timeIntervalSince($0)) > 45 }) ?? true {
                 return "Charge limit unverified. Check macOS Battery settings."
             }

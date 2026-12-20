@@ -114,6 +114,36 @@ private final class NativeRig {
         #expect(rig.controller.calls.isEmpty)
     }
 
+    @Test func excessChargingNoteUsesOnlyCurrentEvidence() async {
+        let rig = NativeRig()
+        await rig.on()
+        await rig.feed(reading(82, charging: true))
+        #expect(rig.limiter.state.excessChargingNote(settings: rig.settings, at: rig.clock) == nil)
+        await rig.feed(reading(83, charging: true), after: 60)
+        var state = rig.limiter.state
+        func note() -> String? { state.excessChargingNote(settings: rig.settings, at: rig.clock) }
+        #expect(note()?.contains("80%") == true)
+        #expect(note()?.contains("unknown") == true)
+        state.observed = NativeLimitReading(enabled: true, limit: 80)
+        state.observed?.overrideActive = true
+        state.checkedAt = rig.clock
+        #expect(note()?.contains("temporary override") == true)
+        state.checkedAt = rig.clock.addingTimeInterval(-46)
+        #expect(note()?.contains("unknown") == true)
+        let warning = state.issue(settings: rig.settings, reading: rig.limiter.latestEvidence, at: rig.clock)
+        #expect(warning?.contains("unconfirmed") == true)
+        state.gaugingDetected = true
+        #expect(note()?.contains("calibrate") == true)
+        #expect(state.excessChargingNote(settings: rig.settings, at: rig.clock.addingTimeInterval(16)) == nil)
+        rig.settings.setTopUp(true)
+        #expect(note() == nil)
+        rig.settings.setTopUp(false)
+        rig.settings.setLimit(90)
+        #expect(note() == nil)
+        await rig.feed(reading(93))
+        #expect(rig.limiter.state.excessChargingNote(settings: rig.settings, at: rig.clock) == nil)
+    }
+
     // MARK: Sailing
 
     @Test func sailingNoteOnlyWhenMacOSControlsTheEntireRange() async {

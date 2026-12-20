@@ -31,6 +31,27 @@ private func reading(percent: Int, amps: Int64 = 0, charging: Bool = false) -> B
         #expect(MenuBarReadout.off.text(for: known, showHardwarePercent: true) == "")
     }
 
+    @Test func iconOnlyUsesLiveChargeEvenAfterHidingTheGlyph() throws {
+        let name = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let settings = ReadoutSettings(store: MemoryStore(), defaults: defaults)
+        settings.readout = .percent
+        settings.showGlyph = false
+        #expect(settings.content(for: full()).glyph == nil)
+        settings.readout = .off
+        for (sample, badge) in [(full(percent: 12, plugged: false), BatteryBadge.discharge),
+                                (full(percent: 56, charging: true), .plugBolt),
+                                (full(percent: 80), .plugPaused),
+                                (full(percent: 79, amps: -1000), .plugDrain)] {
+            let content = settings.content(for: sample)
+            #expect(content.parts.isEmpty)
+            #expect(content.glyph == BatteryGlyph(level: Double(sample.percent) / 100, badge: badge))
+        }
+        #expect(settings.content(for: nil).glyph == nil)
+        #expect(MenuBarReadout.symbol(for: nil) == "cart")
+    }
+
     @Test func iconFollowsChargeAndState() {
         #expect(MenuBarReadout.symbol(for: reading(percent: 5)) == "battery.0percent")
         #expect(MenuBarReadout.symbol(for: reading(percent: 50)) == "battery.50percent")

@@ -57,6 +57,19 @@ public struct ChargeLimitState: Equatable, Sendable {
         return "Holding at \(n)%"
     }
 
+    /// Only explain a sustained overshoot while the evidence and the requested target still match.
+    @MainActor public func excessChargingNote(settings: ChargeLimitSettings, at now: Date) -> String? {
+        guard chargingAboveTarget, recent(now), !monitoring, !settings.monitorOnly,
+              !restorePending, !waitingForWake, target < 100, target == settings.effectiveLimit else { return nil }
+        if gaugingDetected {
+            return "Charging past \(target)%. macOS requested a full charge to calibrate the battery estimate."
+        }
+        if recentLimit(at: now)?.overrideActive == true {
+            return "Charging past \(target)%. macOS reports a temporary override of the limit."
+        }
+        return "Charging past \(target)%. The cause is unknown. Check the limit in Battery protection."
+    }
+
     public var reasonText: String {
         if chargingNotResumed { return Self.notResumedText }
         if restorePending { return "Could not verify the previous system limit. Check Battery settings." }

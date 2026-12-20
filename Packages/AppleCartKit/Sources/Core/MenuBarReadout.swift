@@ -33,7 +33,7 @@ public enum MenuBarReadout: String, CaseIterable, Sendable {
 
     /// SF Symbol for the icon, following charge and plug state.
     public static func symbol(for r: BatteryReading?) -> String {
-        guard let r else { return "battery.75percent" }
+        guard let r else { return "cart" }
         if r.isCharging { return "battery.100percent.bolt" }
         switch r.percent {
         case ..<10: return "battery.0percent"
@@ -91,6 +91,13 @@ public final class ReadoutSettings {
         updateSeconds = MenuBarLimits.clampedUpdate(defaults.object(forKey: "menuBar.updateSeconds") as? Int ?? MenuBarLimits.defaultUpdateSeconds)
         showGlyph = defaults.object(forKey: "menuBar.showGlyph") as? Bool ?? true
         rightClick = defaults.stringArray(forKey: "menuBar.rightClick").map { Set($0.compactMap(RightClickAction.init(rawValue:))) } ?? [.checkForUpdates]
+    }
+
+    /// Keep an icon when no text is visible, even if the previous text preset hid it.
+    public func content(for reading: BatteryReading?) -> (parts: [String], glyph: BatteryGlyph?) {
+        guard let reading else { return ([], nil) }
+        let parts = MenuBarItem.segments(items, for: reading)
+        return (parts, showGlyph || parts.isEmpty ? MenuBarReadout.glyph(for: reading) : nil)
     }
 
     /// Back to the quick preset, default spacing and the glyph.

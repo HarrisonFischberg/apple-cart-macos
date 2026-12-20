@@ -297,7 +297,12 @@ public final class BatterySampler {
     }
     @ObservationIgnored private var sensorTask: Task<Void, Never>?
     @ObservationIgnored private var session = 0
-    @ObservationIgnored private var publishedSession: Int?
+    private var publishedSession: Int?
+
+    /// Exclude the cached sample after a failed read or while a new session starts.
+    public var currentReading: BatteryReading? {
+        publishedSession == session && !readingUnavailable ? latest : nil
+    }
     @ObservationIgnored private var pendingRead = false
     @ObservationIgnored private var wantsHistory = false
     @ObservationIgnored private var wantsEnergy = false
@@ -460,7 +465,7 @@ public final class BatterySampler {
             readingUnavailable = true
             return
         }
-        publishedSession = session
+        if publishedSession != session { publishedSession = session }
         readingUnavailable = false
         let r = adjusted(raw)
         Self.log.debug("sample plugged=\(r.isPluggedIn) charging=\(r.isCharging) energyUsers=\(withEnergyUsers)")

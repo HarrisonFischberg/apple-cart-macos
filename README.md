@@ -22,6 +22,10 @@ This snapshot includes the Swift source, privileged helper, tests and build conf
 
 ## In the current source
 
+With Battery enabled, **Icon only** shows live charge and power status. A cart appears when Battery is off or a reading is unavailable. If charging continues above the target, choose **Review** below the limit to check what macOS reported.
+
+Open the Battery shield and scroll to **Last seven days**. Hover over the chart to preview a reading, click to select it, or focus the chart and use the arrow keys. **Latest** resumes following new samples. The details include events within five minutes of the reading.
+
 System appears in the popup by default. Drag either bottom corner to resize the popup. In **Copy text from screen**, the trash button clears the displayed result and leaves the clipboard and its history intact.
 
 Enable **Settings → System → Mic Mute** and press **Control–Option–Command–M** to mute or unmute the macOS default input. You can choose K or U with the same modifiers, turn off the shortcut, or use the popup button.

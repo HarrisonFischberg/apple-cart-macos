@@ -47,7 +47,10 @@ struct MenuBarSettingsView: View {
             }
             .padding(.horizontal, 4)
         }
-        .task {
+        .task(id: batteryEnabled) {
+            sample = nil
+            loaded = false
+            guard batteryEnabled else { return }
             let reading = await BatteryReader.snapshot()
             guard !Task.isCancelled else { return }
             sample = reading
@@ -107,16 +110,17 @@ struct MenuBarSettingsView: View {
 
     /// The chosen values as they will read in the menu bar, from one reading taken when this page opened.
     private var preview: some View {
-        let reading = batteryEnabled && !readout.items.isEmpty ? sample : nil
-        let parts = MenuBarItem.segments(readout.items, for: reading)
-        let glyph = reading == nil ? BatteryGlyph(level: 0.75, badge: .none) : MenuBarReadout.glyph(for: reading)
+        let reading = batteryEnabled ? sample : nil
+        let (parts, glyph) = readout.content(for: reading)
         return SettingsCard("Preview") {
             HStack(spacing: CGFloat(readout.spacing)) {
                 ForEach(Array(parts.enumerated()), id: \.offset) { _, text in Text(text).monospacedDigit() }
-                if readout.showGlyph || parts.isEmpty {
+                if let glyph {
                     Image(nsImage: BatteryGlyphImage.make(glyph, style: glyphStyle?.style ?? .classic)).renderingMode(.template)
+                } else if reading == nil {
+                    Image(systemName: MenuBarReadout.symbol(for: nil))
                 }
-                if sample == nil && batteryEnabled && !readout.items.isEmpty { Text(loaded ? "Battery reading unavailable" : "Reading battery…").foregroundStyle(Palette.secondary) }
+                if sample == nil && batteryEnabled { Text(loaded ? "Battery reading unavailable" : "Reading battery…").foregroundStyle(Palette.secondary) }
             }
             .font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.75)
             .accessibilityElement(children: .combine)

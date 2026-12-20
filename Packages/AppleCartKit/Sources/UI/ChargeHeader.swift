@@ -20,6 +20,21 @@ struct ChargeHeader: View {
                 Label(state.reasonText, systemImage: state.chargingNotResumed ? "exclamationmark.triangle.fill" : "info.circle")
                     .font(.system(size: 12)).foregroundStyle(Palette.secondary)
                     .padding(.horizontal, 16).padding(.bottom, 6).frame(maxWidth: .infinity, alignment: .leading)
+            } else if state.chargingAboveTarget {
+                TimelineView(.periodic(from: .now, by: 5)) { context in
+                    if let note = state.excessChargingNote(settings: settings, at: context.date) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(note)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Button("Review") { showProtection = true }
+                                .buttonStyle(.link)
+                                .accessibilityLabel("Review battery protection")
+                        }
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 16).padding(.bottom, 6)
+                    }
+                }
             }
             if state.holdRunsOnBattery {
                 DimmingTip().padding(.horizontal, 16).padding(.bottom, 6)

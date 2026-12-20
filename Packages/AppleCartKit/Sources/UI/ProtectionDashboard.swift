@@ -1,5 +1,4 @@
 import AppKit
-import Charts
 import Core
 import SwiftUI
 
@@ -170,12 +169,11 @@ public struct ProtectionDashboard: View {
                     Text("Charge %").tag(false)
                     Text("Temperature °C").tag(true)
                 }.pickerStyle(.segmented).labelsHidden()
-                Chart(log.points, id: \.date) { point in
-                    if let value = temperature ? point.celsius : Double(point.percent) {
-                        PointMark(x: .value("Time", point.date), y: .value(temperature ? "°C" : "%", value))
-                            .symbolSize(12).foregroundStyle(point.charging ? Palette.accent : Palette.secondary)
-                    }
-                }.frame(height: 125)
+                BatteryHistoryChart(
+                    samples: temperature ? log.points.filter { $0.celsius != nil } : log.points,
+                    events: log.events, temperature: temperature
+                )
+                .id(temperature)
                 ProgressView(value: log.fraction)
                 let hours = min(168, Int(log.elapsed / 3600))
                 row("Time elapsed", "\(hours) of 168 hours")
