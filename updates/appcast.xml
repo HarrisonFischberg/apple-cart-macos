@@ -7,6 +7,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <description>Apple Cart for Apple silicon Macs</description>
     <language>en</language>
     <item>
+      <title>Apple Cart 1.0.6 (9)</title>
+      <pubDate>Mon, 21 Dec 2026 19:41:32 -0700</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>1.0.6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description sparkle:format="plain-text">Apple Cart now keeps battery history peaks and lows when readings are corrected, retries failed clipboard saves, and avoids duplicate entries when you undo a deletion after copying the same text again. Fan controls ignore stale readings after wake, and microphone mute checks for changes to the selected input.
+</description>
+      <enclosure url="https://github.com/HarrisonFischberg/apple-cart-macos/releases/download/1.0.6-9/AppleCart.dmg" sparkle:edSignature="QxbhkoY0CWEzVgxAj1510dB3CK8BhHlVKP2b8cP/1R4jcKyRKh3q6RcxJh+Tdc1Qjd6TV9RCx6TELgJPMtBIBw==" length="3957554" type="application/octet-stream"></enclosure>
+    </item>
+    <item>
       <title>Apple Cart 1.0.5 (8)</title>
       <pubDate>Sun, 20 Dec 2026 15:30:27 -0700</pubDate>
       <sparkle:version>8</sparkle:version>
@@ -59,6 +69,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: NQRGZmi0ypJ7m3ZC1N8Oeel29jGJpMRwD7w2wrGchtigkG1RNf+suht6+YIbTUeUX4B98sLgTWD7SC1ddqnPBQ==
-length: 4728
+edSignature: WuZw344rCXCo/5SBr5dEzRcgSYEvgrUHZquesisn1W297mx5CTlrnUXczYyttJfuShuBi1Sdmq06IEh+8CjCBg==
+length: 5697
 -->
