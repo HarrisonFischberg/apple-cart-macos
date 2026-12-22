@@ -296,13 +296,27 @@ enum ProcessReader {
         return name(path: cString(buf))
     }
 
-    private static func cString(_ b: [CChar]) -> String { String(decoding: b.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self) }
+    private static func cString(_ bytes: [CChar]) -> String {
+        bytes.withUnsafeBytes { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    }
 
-    /// The app a binary belongs to: the outermost ".app" in its path, so helpers count toward their app.
+    /// Stop at the outer app. Nested helpers and their children count toward it.
+    static func processComponent(in path: Substring) -> (Substring, Bool) {
+        var rest = path, last = path
+        while !rest.isEmpty {
+            let end = rest.firstIndex(of: "/") ?? rest.endIndex
+            let part = rest[..<end]
+            if part.hasSuffix(".app") { return (part, true) }
+            if !part.isEmpty { last = part }
+            rest = rest[end...].dropFirst()
+        }
+        return (last, false)
+    }
+
     static func name(path: String) -> (name: String, bundlePath: String?) {
-        let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-        if let i = parts.firstIndex(where: { $0.hasSuffix(".app") }) {
-            return (String(parts[i].dropLast(4)), parts[...i].joined(separator: "/"))
+        let (app, isApp) = processComponent(in: path[...])
+        if isApp {
+            return (String(app.dropLast(4)), String(path[..<app.endIndex]))
         }
         return ((path as NSString).lastPathComponent, nil)
     }

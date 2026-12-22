@@ -25,6 +25,27 @@ public final class DispatchLeaseTimer: LeaseTimer, @unchecked Sendable {
 /// Monotonic time that also counts sleep and never jumps with clock changes.
 public func monotonicSeconds() -> Double { Double(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1e9 }
 
+/// The lease ends when either clock reaches its deadline, even if the timer has yet to fire.
+struct LeaseDeadline {
+    private let wall: Date
+    private let uptime: Double
+
+    init(seconds: Int, now: Date, monotonic: Double) {
+        wall = now.addingTimeInterval(TimeInterval(seconds))
+        uptime = monotonic + Double(seconds)
+    }
+
+    func remaining(now: Date, monotonic: Double) -> Int {
+        let left = min(wall.timeIntervalSince(now), uptime - monotonic)
+        return max(0, Int(left.rounded(.up)))
+    }
+
+    func expiryReason(now: Date, monotonic: Double) -> String? {
+        if now >= wall { return "lease expired (wall clock)" }
+        return monotonic >= uptime ? "lease expired (uptime)" : nil
+    }
+}
+
 /// Owns the adapter. Fail-safe default is adapter ON: an "off" only exists together with a running lease
 /// timer, and every exit path (lease expiry, signal, XPC invalidation, sleep, startup) writes CHIE=00.
 public final class AdapterGuard: @unchecked Sendable {
@@ -49,8 +70,7 @@ public final class AdapterGuard: @unchecked Sendable {
     private let lock = NSLock()
     private var smc: SMCWriting?
     private var lease: LeaseTimer?
-    private var leaseEnd: Date?
-    private var leaseEndMono: Double?
+    private var deadline: LeaseDeadline?
     private var generation = 0
     private var retries = 0
     private var sleepingSince: Double?
@@ -95,8 +115,7 @@ public final class AdapterGuard: @unchecked Sendable {
         let gen = generation
         lease?.cancel()
         lease = schedule(seconds) { [weak self] in self?.timerFired(generation: gen, reason: "lease expired") }
-        leaseEnd = now().addingTimeInterval(TimeInterval(seconds))
-        leaseEndMono = monotonic() + Double(seconds)
+        deadline = LeaseDeadline(seconds: seconds, now: now(), monotonic: monotonic())
         mayBeCut = true
         do {
             try write(SMCWhitelist.adapterOff)
@@ -144,9 +163,7 @@ public final class AdapterGuard: @unchecked Sendable {
         expireIfDueLocked()
         var raw = -1
         if !unsupported, let value = try? read() { raw = Int(value) }
-        let wallLeft = leaseEnd.map { $0.timeIntervalSince(now()) }
-        let monoLeft = leaseEndMono.map { $0 - monotonic() }
-        let left = [wallLeft, monoLeft].compactMap { $0 }.min().map { max(0, Int($0.rounded(.up))) } ?? 0
+        let left = deadline?.remaining(now: now(), monotonic: monotonic()) ?? 0
         return Status(adapterEnabled: raw != Int(SMCWhitelist.adapterOff), chie: raw, leaseRemaining: left, supported: !unsupported)
     }
 
@@ -184,9 +201,9 @@ public final class AdapterGuard: @unchecked Sendable {
 
     /// A timer that slept past its deadline, or a clock set backwards, still ends the lease on time.
     private func expireIfDueLocked() {
-        let wallDue = leaseEnd.map { now() >= $0 } ?? false
-        let monoDue = leaseEndMono.map { monotonic() >= $0 } ?? false
-        if wallDue || monoDue { _ = restoreLocked(reason: "lease expired (\(wallDue ? "wall clock" : "uptime"))") }
+        if let reason = deadline?.expiryReason(now: now(), monotonic: monotonic()) {
+            _ = restoreLocked(reason: reason)
+        }
     }
 
     private func timerFired(generation gen: Int, reason: String) {
@@ -198,7 +215,7 @@ public final class AdapterGuard: @unchecked Sendable {
     private func restoreLocked(reason: String) -> HelperErrorCode {
         generation += 1
         let gen = generation
-        lease?.cancel(); lease = nil; leaseEnd = nil; leaseEndMono = nil
+        lease?.cancel(); lease = nil; deadline = nil
         do {
             try write(SMCWhitelist.adapterOn)
             retries = 0

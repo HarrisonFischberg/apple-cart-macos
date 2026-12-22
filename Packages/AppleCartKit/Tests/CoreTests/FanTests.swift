@@ -120,7 +120,14 @@ final class FakeFanController: FanController, @unchecked Sendable {
     var calls: [Call] { lock.lock(); defer { lock.unlock() }; return _calls }
     func clear() { lock.lock(); _calls = []; lock.unlock() }
     private func record(_ c: Call) { lock.lock(); _calls.append(c); lock.unlock() }
-    func status() async -> FanHelperReport { report }
+    var duringStatus: (@MainActor () async -> Void)?
+    func status() async -> FanHelperReport {
+        let snapshot = report
+        let action = duringStatus
+        duringStatus = nil
+        await action?()
+        return snapshot
+    }
     func setFan(rpm: Int) async -> ChargeApplyResult {
         record(.set(rpm))
         if let duringSet { await duringSet() }
@@ -438,5 +445,111 @@ private final class FanRig {
     @Test func fanTextShowsFanOff() {
         #expect(FanText.current(0) == "Fan off")
         #expect(FanText.current(1840) == "Current 1,840 RPM")
+    }
+}
+
+extension FanRunnerTests {
+    @Test func hiddenSystemModeReadsOncePerActivation() async {
+        for trace in 0..<32 {
+            let rig = FanRig()
+            var calls = 0, expected = 0
+            for _ in 0..<2 {
+                await rig.runner.setToolEnabled(true)
+                for tick in 0..<5 {
+                    let visible = (trace >> tick) & 1 != 0
+                    if tick == 0 || visible { expected += 1 }
+                    await rig.runner.poll(visible: visible) { calls += 1; return rig.sample() }
+                }
+                await rig.runner.setToolEnabled(false)
+                await rig.runner.poll(visible: true) { calls += 1; return rig.sample() }
+                #expect(calls == expected)
+            }
+        }
+    }
+
+    @Test func reactivationCannotApplyManualUsingPreviousTemperature() async {
+        for previous in [40.0, 65, 85] {
+            let rig = FanRig()
+            await rig.runner.setToolEnabled(true)
+            await rig.feed(soc: previous)
+            await rig.runner.setToolEnabled(false)
+            await rig.runner.setToolEnabled(true)
+            rig.controller.clear()
+            rig.settings.applyManual(percent: 50)
+            await rig.runner.applyChanged()
+            #expect(rig.controller.calls.isEmpty)
+            #expect(rig.runner.state.holdingRPM == nil)
+        }
+    }
+}
+
+extension FanRunnerTests {
+    @Test func staleReadCannotCrossWakeOrRestart() async {
+        for wake in [false, true] {
+            for display in [false, true] {
+                let rig = FanRig()
+                await rig.runner.setToolEnabled(true)
+                let read: @MainActor @Sendable () async -> FanSample = {
+                    let snapshot = rig.sample()
+                    if wake { await rig.runner.systemDidWake() }
+                    else {
+                        await rig.runner.setToolEnabled(false)
+                        await rig.runner.setToolEnabled(true)
+                    }
+                    return snapshot
+                }
+                if display { await rig.runner.refreshDisplay(using: read) }
+                else { await rig.runner.poll(visible: true, using: read) }
+                rig.controller.clear()
+                rig.settings.applyManual(percent: 50)
+                await rig.runner.applyChanged()
+                #expect(rig.controller.calls.isEmpty)
+                await rig.feed()
+                #expect(rig.runner.state.holdingRPM == 4450)
+            }
+        }
+    }
+}
+
+extension FanRunnerTests {
+    @Test func lateCoolReadingCannotReplaceNewerHeat() async {
+        for outerDisplay in [true, false] {
+            for innerDisplay in [true, false] {
+                let rig = FanRig()
+                await rig.runner.setToolEnabled(true)
+                let delayed: @MainActor @Sendable () async -> FanSample = {
+                    let cool = rig.sample(soc: 60)
+                    if innerDisplay { await rig.runner.refreshDisplay { rig.sample(soc: 96) } }
+                    else { await rig.runner.poll(visible: true) { rig.sample(soc: 96) } }
+                    return cool
+                }
+                if outerDisplay { await rig.runner.refreshDisplay(using: delayed) }
+                else { await rig.runner.poll(visible: true, using: delayed) }
+                #expect(rig.runner.state.temperatures.cpu == 96)
+                rig.controller.clear()
+                rig.settings.applyManual(percent: 50)
+                await rig.runner.applyChanged()
+                #expect(rig.controller.calls.isEmpty)
+            }
+        }
+    }
+}
+
+extension FanRunnerTests {
+    @Test func lateHelperStatusDoesNotOverwriteNewerReport() async {
+        let statuses: [ChargeHelperStatus] = [.ready, .notInstalled, .needsApproval, .outdated, .unreachable, .unsupported]
+        for first in statuses {
+            for second in statuses where first != second {
+                let rig = FanRig()
+                await rig.runner.setToolEnabled(true)
+                rig.controller.report = FanHelperReport(first, manual: false)
+                rig.controller.duringStatus = {
+                    rig.controller.report = FanHelperReport(second, manual: false)
+                    await rig.runner.refreshHelperStatus()
+                }
+                await rig.runner.refreshHelperStatus()
+                #expect(rig.runner.state.helperStatus == second)
+            }
+        }
     }
 }

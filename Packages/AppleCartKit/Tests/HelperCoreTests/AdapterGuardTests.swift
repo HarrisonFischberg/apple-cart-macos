@@ -61,7 +61,10 @@ final class Clock: @unchecked Sendable {
 
 private func makeGuard() -> (AdapterGuard, FakeSMC, FakeTimers, Clock) {
     let smc = FakeSMC(), timers = FakeTimers(), clock = Clock()
-    return (AdapterGuard(smc: smc, schedule: timers.scheduler, now: { clock.now }, monotonic: { clock.mono }), smc, timers, clock)
+    // FakeSMC writes synchronously. Only the real hardware needs a settling delay.
+    let guardUnderTest = AdapterGuard(smc: smc, schedule: timers.scheduler, now: { clock.now },
+                                      monotonic: { clock.mono }, settle: {})
+    return (guardUnderTest, smc, timers, clock)
 }
 
 @Suite struct AdapterGuardTests {
@@ -384,6 +387,64 @@ struct FakeChecker: CodeChecking {
             let gate = ClientGate(teamID: team, checker: FakeChecker(allowed: [42]))
             #expect(gate.requirement == nil)
             #expect(!gate.accepts(pid: 42))
+        }
+    }
+}
+
+extension AdapterGuardTests {
+    @Test func earliestClockAlwaysEndsLease() {
+        for request in [Int.min, 9, 10, 90, 300, 301, Int.max] {
+            let duration = min(300, max(10, request))
+            for wall in [-60, 0, duration - 1, duration, duration + 1] {
+                for uptime in [0, duration - 1, duration, duration + 1] {
+                    let (g, smc, timers, clock) = makeGuard()
+                    #expect(g.setAdapter(enabled: false, leaseSeconds: request) == .ok)
+                    clock.now += Double(wall)
+                    clock.mono += Double(uptime)
+                    let status = g.status()
+                    let remaining = max(0, duration - max(wall, uptime))
+                    #expect(status.leaseRemaining == remaining)
+                    #expect(status.adapterEnabled == (remaining == 0))
+                    #expect(timers.live.isEmpty == (remaining == 0))
+                    #expect((smc.value == SMCWhitelist.adapterOff) == (remaining > 0))
+                }
+            }
+        }
+    }
+}
+
+extension AdapterGuardTests {
+    @Test func supersededTimersCannotShortenOrExtendRenewedLease() throws {
+        for failedRestore in [false, true] {
+            for wall in [-60.0, 0, 9.75, 10, 10.25] {
+                for mono in [0.0, 9.75, 10, 10.25] {
+                    let (g, smc, timers, clock) = makeGuard()
+                    #expect(g.setAdapter(enabled: false, leaseSeconds: 90) == .ok)
+                    clock.advance(7)
+                    if failedRestore {
+                        smc.failWrites = true
+                        #expect(g.restore(reason: "synthetic") == .smcFailed)
+                        smc.failWrites = false
+                    }
+                    let stale = timers.all
+                    #expect(g.setAdapter(enabled: false, leaseSeconds: 10) == .ok)
+                    let current = try #require(timers.live.first)
+                    let attempts = smc.attempts
+                    clock.now += wall
+                    clock.mono += mono
+                    for old in stale.reversed() { old.fire() }
+                    #expect(smc.attempts == attempts)
+                    let status = g.status()
+                    let expired = wall >= 10 || mono >= 10
+                    #expect(status.adapterEnabled == expired)
+                    #expect(status.leaseRemaining == max(0, Int(ceil(10 - max(wall, mono)))))
+                    #expect(timers.live.count == (expired ? 0 : 1))
+                    // Even two queued callbacks for the same generation restore exactly once.
+                    current.fire(); current.fire()
+                    #expect(smc.attempts == attempts + [SMCWhitelist.adapterOn])
+                    #expect(timers.live.isEmpty)
+                }
+            }
         }
     }
 }

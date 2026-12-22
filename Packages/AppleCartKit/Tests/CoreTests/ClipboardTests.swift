@@ -80,6 +80,17 @@ private func make(_ b: FakeBoard, clock: Clock = Clock(), sleep: @escaping @Send
         await history.flush()
         #expect(history.status?.contains("could not be saved") == true)
         #expect(FileManager.default.fileExists(atPath: image.path))
+        // Restarting the watcher must not sweep a still-referenced image.
+        history.start()
+        history.stop()
+        await history.flush()
+        #expect(FileManager.default.fileExists(atPath: image.path))
+        try FileManager.default.removeItem(at: index)
+        await history.flush()
+        #expect(history.status == nil)
+        #expect(!FileManager.default.fileExists(atPath: image.path))
+        let restored = try JSONDecoder().decode([ClipItem].self, from: Data(contentsOf: index))
+        #expect(restored.isEmpty)
     }
 
     @Test func unreadableHistoryPreservesIndexAndImages() throws {
@@ -276,5 +287,81 @@ private func make(_ b: FakeBoard, clock: Clock = Clock(), sleep: @escaping @Send
         #expect(h.search("").first?.text == "second")
         h.paste(h.items.first { $0.text == "first" }!, andSend: false)
         #expect(h.search("").map(\.text) == ["first", "second"] && h.items.count == 2)
+    }
+}
+
+extension ClipboardTests {
+    @Test func cleaningPreservesEscapedFieldsAndIsIdempotent() {
+        for prefix in ["http", "HtTpS", "\u{2003}HTTPS", "\nhttp"] {
+            for tracker in ["UTM_a", "%75tm_source", "fbclid", "gcl%69d"] {
+                for value in ["%2B", "%26", "a+b", "%3d", "%2526", "", "%C3%A9"] {
+                    let kept = "a=\(value)&a=2&bare"
+                    let base = "\(prefix)://example.org/"
+                    let link = "\(base)?\(tracker)=1&\(kept)&utm_end=2#part"
+                    let cleaned = LinkCleaner.clean(link)
+                    #expect(cleaned == base.trimmingCharacters(in: .whitespacesAndNewlines) + "?" + kept + "#part")
+                    #expect(LinkCleaner.clean(cleaned) == cleaned)
+                }
+            }
+        }
+    }
+
+    @Test func undoAfterRecopyKeepsLatestIdentityAndPin() async throws {
+        for text in ["x", "é", "https://example.org/"] {
+            for pinned in [false, true] {
+                let b = FakeBoard()
+                let (h, dir, defaults) = make(b)
+                defer { try? FileManager.default.removeItem(at: dir) }
+                b.copy(text); h.check()
+                if pinned { h.togglePin(h.items[0]) }
+                h.delete(h.items[0])
+                b.copy(text, from: "new"); h.check()
+                let id = try #require(h.items.first?.id)
+                h.undoDelete()
+                #expect(h.items.map(\.id) == [id])
+                #expect(h.items.first?.pinned == pinned)
+                await h.flush()
+                #expect(ClipboardHistory(pasteboard: b, folder: dir, defaults: defaults).items == h.items)
+            }
+        }
+    }
+}
+
+extension ClipboardTests {
+    @Test func lengthLimitCountsGraphemesAfterTrimming() async {
+        let b = FakeBoard()
+        let (h, dir, _) = make(b)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for unit in ["a", "é", "e\u{301}", "👨‍👧"] {
+            let accepted = String(repeating: unit, count: ClipboardHistory.maxTextLength)
+            b.copy("\n" + accepted + " "); h.check()
+            #expect(h.items.first?.text == accepted)
+            let before = h.items
+            b.copy(accepted + unit); h.check()
+            #expect(h.items == before)
+        }
+        await h.flush()
+    }
+}
+
+extension ClipboardTests {
+    @Test func escapedOctetsSurviveTrackerRemovalByteForByte() {
+        // Escaped delimiters and invalid UTF-8 octets are still legal URL data.
+        let base = "https://example.org/a%2Fb?"
+        let fragment = "#x%26utm_source=keep"
+        for byte in UInt8.min...UInt8.max {
+            for format in ["%%%02X", "%%%02x"] {
+                let escape = String(format: format, Int(byte))
+                let fields = ["k\(escape)=+\(escape)%2B", "", "k\(escape)=\(escape)=2", "flag"]
+                let expected = base + fields.joined(separator: "&") + fragment
+                for index in 0...fields.count {
+                    var input = fields
+                    input.insert("%46bClId=\(escape)", at: index)
+                    let cleaned = LinkCleaner.clean(base + input.joined(separator: "&") + fragment)
+                    #expect(cleaned.utf8.elementsEqual(expected.utf8))
+                    #expect(LinkCleaner.clean(cleaned) == expected)
+                }
+            }
+        }
     }
 }

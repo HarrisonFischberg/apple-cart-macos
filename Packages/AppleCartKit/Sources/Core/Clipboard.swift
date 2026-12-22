@@ -44,13 +44,22 @@ public enum LinkCleaner {
 
     /// A single web link, or nil.
     public static func url(_ s: String) -> URLComponents? {
+        // Ordinary clipboard text can be long. Only HTTP(S) can qualify.
+        if let first = s.unicodeScalars.first, first != "h", first != "H",
+           !CharacterSet.whitespacesAndNewlines.contains(first) { return nil }
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.contains(where: \.isWhitespace), let c = URLComponents(string: t), ["http", "https"].contains(c.scheme?.lowercased() ?? ""), c.host != nil else { return nil }
         return c
     }
 
     public static func clean(_ s: String) -> String {
-        guard var c = url(s), let query = c.percentEncodedQuery else { return s }
+        guard let components = url(s) else { return s }
+        return clean(s, components)
+    }
+
+    fileprivate static func clean(_ s: String, _ components: URLComponents) -> String {
+        var c = components
+        guard let query = c.percentEncodedQuery else { return s }
         // Decode only names for matching. Re-encoding values can turn %2B into
         // a literal +, which form decoders interpret as a space.
         let fields = query.split(separator: "&", omittingEmptySubsequences: false)
@@ -146,13 +155,16 @@ public final class ClipboardHistory: Tool {
         for src in [s.sourceBundleID, s.previousBundleID] { if let src, excluded.contains(src) { return } }
         var item: ClipItem
         if let raw = s.text?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
-            guard raw.count <= Self.maxTextLength else { return }
+            // Every grapheme uses at least one UTF-8 byte. Count graphemes only
+            // when the cheaper upper bound cannot decide the length check.
+            guard raw.utf8.count <= Self.maxTextLength || raw.count <= Self.maxTextLength else { return }
             var text = raw
-            if cleanLinks, LinkCleaner.url(raw) != nil {
-                let cleaned = LinkCleaner.clean(raw)
+            let url = LinkCleaner.url(raw)
+            if cleanLinks, let url {
+                let cleaned = LinkCleaner.clean(raw, url)
                 if cleaned != raw { text = cleaned; pasteboard.write(text: cleaned); lastSeen = pasteboard.changeCount }
             }
-            item = ClipItem(kind: LinkCleaner.url(text) != nil ? .url : .text, text: text, sourceBundleID: s.sourceBundleID, copiedAt: now())
+            item = ClipItem(kind: url != nil ? .url : .text, text: text, sourceBundleID: s.sourceBundleID, copiedAt: now())
             if let i = items.firstIndex(where: { $0.text == text }) { item.pinned = items[i].pinned; items.remove(at: i) }
         } else if let data = s.imageData, data.count <= Self.maxImageBytes {
             let name = UUID().uuidString + ".png"
@@ -266,7 +278,26 @@ public final class ClipboardHistory: Tool {
         save(removing: expired)
     }
 
-    public func undoDelete() { items += lastDeleted; items.sort { $0.copiedAt > $1.copiedAt }; lastDeleted = []; save() }
+    public func undoDelete() {
+        guard !lastDeleted.isEmpty else { return }
+        undoExpiry?.cancel()
+        undoExpiry = nil
+        // A fresh copy wins identity and source. Restore a deleted pin as well.
+        var positions: [String: Int] = [:]
+        for i in items.indices {
+            if let text = items[i].text { positions[text] = i }
+        }
+        for item in lastDeleted {
+            if let text = item.text, let i = positions[text] {
+                if item.pinned { items[i].pinned = true }
+            } else {
+                if let text = item.text { positions[text] = items.count }
+                items.append(item)
+            }
+        }
+        lastDeleted = []
+        prune()
+    }
 
     public func neverStore(from bundleID: String) {
         excluded.insert(bundleID); defaults.set(Array(excluded), forKey: "clipboard.excluded")
@@ -300,7 +331,7 @@ public final class ClipboardHistory: Tool {
             // Only consider files already present. New copies may arrive during a write.
             let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
             cleanup.formUnion(names.filter { $0.hasSuffix(".png") })
-            if expired.isEmpty && writer == nil {
+            if expired.isEmpty && writer == nil && !dirty {
                 removeUnusedImages()
                 return
             }
@@ -330,6 +361,8 @@ public final class ClipboardHistory: Tool {
         cleanup.removeAll()
     }
 
+    private static let saveError = "Clipboard history could not be saved."
+
     /// One writer per history, with at most one newer snapshot waiting. Never
     /// unlink an image until the latest atomic index replacement succeeds.
     private func save(removing expired: [ClipItem] = []) {
@@ -349,12 +382,24 @@ public final class ClipboardHistory: Tool {
                         return true
                     } catch { return false }
                 }.value
-                if !saved { status = "Clipboard history could not be saved." }
-                else if !dirty { removeUnusedImages() }
+                if saved {
+                    if status == Self.saveError { status = nil }
+                    if !dirty { removeUnusedImages() }
+                } else {
+                    status = Self.saveError
+                    // Keep the failed snapshot pending without spinning on a full disk.
+                    if !dirty { dirty = true; break }
+                }
             }
             writer = nil
         }
     }
 
-    public func flush() async { await writer?.value }
+    public func flush() async {
+        await writer?.value
+        if dirty && writer == nil {
+            save()
+            await writer?.value
+        }
+    }
 }

@@ -41,6 +41,10 @@ final class HelperClient: @unchecked Sendable {
         return HelperCall.result(code: code, name: HelperErrorCode.name(for:))
     }
 
+    func version() async -> Int? {
+        await call { p, done in p.status { _, _, version, _, _ in done(version) } }
+    }
+
     private func connect() -> NSXPCConnection? {
         lock.lock(); defer { lock.unlock() }
         if let connection { return connection }
@@ -76,9 +80,7 @@ final class HelperClient: @unchecked Sendable {
 final class HelperChargeController: ChargeController, @unchecked Sendable {
     private struct StatusReply: Sendable { var adapterEnabled: Bool, chie: Int, version: Int, code: Int }
 
-    static var service: SMAppService { HelperClient.service }
-    private let client: HelperClient
-    init(client: HelperClient = .shared) { self.client = client }
+    private let client = HelperClient.shared
 
     func status() async -> ChargeHelperReport {
         if let s = HelperClient.registrationStatus { return ChargeHelperReport(s) }
@@ -110,16 +112,11 @@ final class HelperChargeController: ChargeController, @unchecked Sendable {
 /// one inside this app) and fan calls are never sent to it.
 final class HelperFanController: FanController, @unchecked Sendable {
     private struct FanReply: Sendable { var supported: Bool, manual: Bool, target: Int, code: Int }
-    private let client: HelperClient
-    init(client: HelperClient = .shared) { self.client = client }
-
-    private func version() async -> Int? {
-        await client.call { p, done in p.status { _, _, version, _, _ in done(version) } }
-    }
+    private let client = HelperClient.shared
 
     func status() async -> FanHelperReport {
         if let s = HelperClient.registrationStatus { return FanHelperReport(s) }
-        guard let v = await version() else { return FanHelperReport(.unreachable) }
+        guard let v = await client.version() else { return FanHelperReport(.unreachable) }
         guard HelperIdentity.supportsFans(helperVersion: v) else { return FanHelperReport(.outdated) }
         let reply: FanReply? = await client.call({ p, done in
             p.fanStatus { supported, _, _, _, _, manual, target, _, code in done(FanReply(supported: supported, manual: manual, target: target, code: code)) }
@@ -135,7 +132,7 @@ final class HelperFanController: FanController, @unchecked Sendable {
     }
 
     func resetFan() async -> ChargeApplyResult {
-        guard let v = await version(), HelperIdentity.supportsFans(helperVersion: v) else { return .unavailable }
+        guard let v = await client.version(), HelperIdentity.supportsFans(helperVersion: v) else { return .unavailable }
         return await client.command { p, done in p.resetFan(reply: done) }
     }
 }
@@ -144,16 +141,11 @@ final class HelperFanController: FanController, @unchecked Sendable {
 /// Install, puts in the one inside this app) and light calls are never sent to it.
 final class HelperLEDController: LEDController, @unchecked Sendable {
     private struct LEDReply: Sendable { var supported: Bool, code: Int }
-    private let client: HelperClient
-    init(client: HelperClient = .shared) { self.client = client }
-
-    private func version() async -> Int? {
-        await client.call { p, done in p.status { _, _, version, _, _ in done(version) } }
-    }
+    private let client = HelperClient.shared
 
     func status() async -> ChargeHelperStatus {
         if let s = HelperClient.registrationStatus { return s }
-        guard let v = await version() else { return .unreachable }
+        guard let v = await client.version() else { return .unreachable }
         guard HelperIdentity.supportsLED(helperVersion: v) else { return .outdated }
         let reply: LEDReply? = await client.call({ p, done in
             p.ledStatus { supported, _, _, _, code in done(LEDReply(supported: supported, code: code)) }
@@ -174,7 +166,7 @@ final class HelperLEDController: LEDController, @unchecked Sendable {
     }
 
     func resetLED() async -> ChargeApplyResult {
-        guard let v = await version(), HelperIdentity.supportsLED(helperVersion: v) else { return .unavailable }
+        guard let v = await client.version(), HelperIdentity.supportsLED(helperVersion: v) else { return .unavailable }
         return await client.command { p, done in p.resetLED(reply: done) }
     }
 }
@@ -183,14 +175,14 @@ final class HelperLEDController: LEDController, @unchecked Sendable {
 @MainActor
 enum ChargeHelperInstaller {
     static func install() async -> String? {
-        do { try HelperChargeController.service.register(); return nil } catch {
+        do { try HelperClient.service.register(); return nil } catch {
             // Registering succeeds but throws while it still needs the owner's approval in Login Items.
-            return HelperChargeController.service.status == .requiresApproval ? nil : error.localizedDescription
+            return HelperClient.service.status == .requiresApproval ? nil : error.localizedDescription
         }
     }
 
     static func repair() async -> String? {
-        try? await HelperChargeController.service.unregister()
+        try? await HelperClient.service.unregister()
         return await install()
     }
 
@@ -198,7 +190,7 @@ enum ChargeHelperInstaller {
         _ = await controller.resetAll()
         _ = await fans.resetFan()
         _ = await led.resetLED()
-        do { try await HelperChargeController.service.unregister(); return nil } catch { return error.localizedDescription }
+        do { try await HelperClient.service.unregister(); return nil } catch { return error.localizedDescription }
     }
 
     static func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }

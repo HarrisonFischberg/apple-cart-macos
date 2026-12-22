@@ -1,4 +1,5 @@
 import Foundation
+import HelperProtocol
 import IOKit
 
 /// The only SMC writes the helper may ever make. Proven on Mac17,2 / macOS 27.2.1 (docs/spikes/charge-control.md).
@@ -102,6 +103,14 @@ public enum SMCError: Error, Equatable {
 
     /// The SMC answers a key-info call for an absent key with result 0x84 (kSMCKeyNotFound).
     public static let keyNotFound: UInt8 = 0x84
+
+    static func helperCode(for error: Error) -> HelperErrorCode {
+        switch error as? SMCError {
+        case .keyMissing?, .typeMismatch?: .unsupported
+        case .refused?: .refused
+        default: .smcFailed
+        }
+    }
 
     /// What a failed key-info call means: 0x84 is "no such key", anything else stays a generic failure.
     public static func fromKeyInfo(_ e: SMCError) -> SMCError { e == .smc(keyNotFound) ? .keyMissing : e }

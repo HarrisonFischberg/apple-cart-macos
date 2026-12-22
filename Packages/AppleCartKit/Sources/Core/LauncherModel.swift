@@ -81,6 +81,13 @@ public final class LiveResize {
     public static let shared = LiveResize()
     public var active = false
     public init() {}
+
+    /// Both native resizing and the custom grips send a notification per frame.
+    public func remember(_ size: CGSize, defaults: UserDefaults = .standard) {
+        guard !active else { return }
+        defaults.set(size.width, forKey: "panel.width")
+        defaults.set(size.height, forKey: "panel.height")
+    }
 }
 
 /// Keep the selected tool separate from window visibility and transient search state.

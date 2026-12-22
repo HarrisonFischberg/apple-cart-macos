@@ -11,14 +11,7 @@ final class KeepAwakeTool: Tool {
     func stop() { keepAwake.stop(reason: "Tool turned off") }
 }
 
-/// The system monitor needs no setup: views hold and release its sampler.
-@MainActor
-final class SystemTool: Tool {
-    func start() {}
-    func stop() {}
-}
-
-/// Cleaning mode only runs when started from its panel.
+/// System monitoring and cleaning mode start on demand from their views.
 @MainActor
 final class OnDemandTool: Tool {
     func start() {}

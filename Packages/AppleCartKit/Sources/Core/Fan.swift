@@ -21,9 +21,6 @@ public struct FanTemperatures: Equatable, Sendable {
         self.cpu = cpu; self.gpu = gpu; self.battery = battery
         self.hottestSensor = hottestSensor ?? [cpu, gpu].compactMap { $0 }.max()
     }
-
-    /// The "Hottest SoC" sensor: the hottest single CPU or GPU sensor.
-    public var hottestSoC: Double? { hottestSensor }
 }
 
 /// A fan's running range from the SMC (F0Mn, F0Mx). Below `minRPM` a fan does not run steadily, so nothing is ever set there.
@@ -179,13 +176,6 @@ public protocol FanController: Sendable {
     func setFan(rpm: Int) async -> ChargeApplyResult
     /// Fans back to macOS, lease cancelled.
     func resetFan() async -> ChargeApplyResult
-}
-
-public struct NoopFanController: FanController {
-    public init() {}
-    public func status() async -> FanHelperReport { FanHelperReport(.notInstalled) }
-    public func setFan(rpm: Int) async -> ChargeApplyResult { .unavailable }
-    public func resetFan() async -> ChargeApplyResult { .unavailable }
 }
 
 /// Per-fan readings from the SMC, read only and unprivileged.

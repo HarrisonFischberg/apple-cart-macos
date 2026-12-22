@@ -49,18 +49,18 @@ final class EventTapBlocker: InputBlocker {
     }
 }
 
-/// One black window per screen while cleaning mode is on.
+/// A separate instance per tool so cleaning and pointer blackout never dismiss each other.
 @MainActor
-final class CleaningOverlay {
+final class BlackoutOverlay {
     private var windows: [NSWindow] = []
 
-    func show(mode: CleaningMode) {
+    func show(mode: CleaningMode? = nil) {
         hide()
         for screen in NSScreen.screens {
             let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             w.level = .screenSaver; w.backgroundColor = .black; w.isReleasedWhenClosed = false
             w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
-            w.contentView = NSHostingView(rootView: CleaningOverlayView(mode: mode))
+            if let mode { w.contentView = NSHostingView(rootView: CleaningOverlayView(mode: mode)) }
             w.setFrame(screen.frame, display: true)
             w.orderFrontRegardless()
             windows.append(w)

@@ -55,3 +55,24 @@ public final class UserDefaultsSettingsStore: SettingsStore {
     public func firstRunDone() -> Bool { defaults.bool(forKey: "firstRunDone") }
     public func setFirstRunDone(_ done: Bool) { defaults.set(done, forKey: "firstRunDone") }
 }
+
+/// Isolated settings for tests and UI previews.
+package final class MemoryStore: SettingsStore {
+    package init(ids: Set<FeatureID> = []) { self.ids = ids }
+
+    var ids: Set<FeatureID>
+    var order: [FeatureID] = []
+    var hidden: Set<FeatureID> = []
+    package func enabledFeatures() -> Set<FeatureID> { ids }
+    package func setEnabledFeatures(_ ids: Set<FeatureID>) { self.ids = ids }
+    package func launcherOrder() -> [FeatureID] { order }
+    package func setLauncherOrder(_ ids: [FeatureID]) { order = ids }
+    package func hiddenFeatures() -> Set<FeatureID> { hidden }
+    package func setHiddenFeatures(_ ids: Set<FeatureID>) { hidden = ids }
+    var readout: MenuBarReadout = .percent
+    var firstRun = false
+    package func menuBarReadout() -> MenuBarReadout { readout }
+    package func setMenuBarReadout(_ r: MenuBarReadout) { readout = r }
+    package func firstRunDone() -> Bool { firstRun }
+    package func setFirstRunDone(_ done: Bool) { firstRun = done }
+}

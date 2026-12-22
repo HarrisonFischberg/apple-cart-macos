@@ -12,24 +12,6 @@ final class DemoTool: Tool {
     func stop() {}
 }
 
-final class DemoStore: SettingsStore {
-    var ids: Set<FeatureID> = [.battery]
-    func enabledFeatures() -> Set<FeatureID> { ids }
-    func setEnabledFeatures(_ ids: Set<FeatureID>) { self.ids = ids }
-    var order: [FeatureID] = []
-    var hidden: Set<FeatureID> = []
-    func launcherOrder() -> [FeatureID] { order }
-    func setLauncherOrder(_ ids: [FeatureID]) { order = ids }
-    func hiddenFeatures() -> Set<FeatureID> { hidden }
-    func setHiddenFeatures(_ ids: Set<FeatureID>) { hidden = ids }
-    var readout: MenuBarReadout = .percent
-    var firstRun = false
-    func menuBarReadout() -> MenuBarReadout { readout }
-    func setMenuBarReadout(_ r: MenuBarReadout) { readout = r }
-    func firstRunDone() -> Bool { firstRun }
-    func setFirstRunDone(_ done: Bool) { firstRun = done }
-}
-
 @MainActor
 func render(name: String, size: NSSize, dark: Bool, view: some View, outDir: URL) {
     let host = NSHostingView(rootView: view)
@@ -59,9 +41,9 @@ MainActor.assumeIsolated {
     }
     try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
-    let registry = FeatureRegistry(store: DemoStore())
+    let registry = FeatureRegistry(store: MemoryStore(ids: [.battery]))
     for id in [FeatureID.battery, .system, .keepAwake] { registry.register(id) { DemoTool() } }
-    @MainActor func panelView(_ store: DemoStore, _ ids: [FeatureID]) -> PanelView {
+    @MainActor func panelView(_ store: MemoryStore, _ ids: [FeatureID]) -> PanelView {
         let reg = FeatureRegistry(store: store)
         for id in FeatureID.allCases { reg.register(id) { DemoTool() } }
         return PanelView(launcher: LauncherModel(registry: reg, store: store), panel: PanelModel(),
@@ -69,7 +51,7 @@ MainActor.assumeIsolated {
     }
     /// The whole panel (header, icon strip, footer) with one tool chosen.
     @MainActor func fullPanel(_ route: FeatureID, _ content: AnyView) -> PanelView {
-        let st = DemoStore(); st.ids = [.battery, .system, .keepAwake, .clipboard, .volumeGuard, .fanSafeMode, route]
+        let st = MemoryStore(ids: [.battery, .system, .keepAwake, .clipboard, .volumeGuard, .fanSafeMode, route])
         let reg = FeatureRegistry(store: st)
         for id in FeatureID.allCases { reg.register(id) { DemoTool() } }
         let p = PanelModel(); p.open(route); p.isOpen = true
@@ -80,12 +62,12 @@ MainActor.assumeIsolated {
     struct DemoChecker: PermissionChecker {
         func status(of p: Permission) async -> PermissionStatus { p == .screenRecording ? .granted : .notGranted }
     }
-    let permStore = DemoStore(); permStore.ids = [.copyText]
+    let permStore = MemoryStore(ids: [.copyText])
     let permReg = FeatureRegistry(store: permStore)
     for id in FeatureID.allCases { permReg.register(id) { DemoTool() } }
     let permModel = PermissionsModel(checker: DemoChecker(), registry: permReg)
     @MainActor final class PrevLogin: LoginItem { var isEnabled = true; func set(_ on: Bool) throws { isEnabled = on } }
-    let settingsStore = DemoStore(); settingsStore.ids = [.battery, .system, .keepAwake, .clipboard, .copyText]
+    let settingsStore = MemoryStore(ids: [.battery, .system, .keepAwake, .clipboard, .copyText])
     let settingsReg = FeatureRegistry(store: settingsStore)
     for id in FeatureID.allCases where id != .notifications { settingsReg.register(id) { DemoTool() } }
     let settingsPerms = PermissionsModel(checker: DemoChecker(), registry: settingsReg)
@@ -115,7 +97,7 @@ MainActor.assumeIsolated {
     }
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.5))
     @MainActor func firstRunPanel(step: Int) -> PanelView {
-        let st = DemoStore(); let reg = FeatureRegistry(store: st)
+        let st = MemoryStore(ids: [.battery]); let reg = FeatureRegistry(store: st)
         let fr = FirstRunModel(store: st); if step == 1 { fr.next() }
         return PanelView(launcher: LauncherModel(registry: reg, store: st), panel: PanelModel(), openSettings: {},
                          collapse: {}, quit: {}, firstRun: fr, readout: ReadoutSettings(store: st))
@@ -154,8 +136,8 @@ MainActor.assumeIsolated {
                      tools: settingsTools, initialPage: page, open: { _ in })
     }
     let guardTool = VolumeGuard(audio: CoreAudioOutput(), maxPercent: { 70 })
-    let full = DemoStore(); full.ids = [.battery, .system, .keepAwake, .clipboard, .copyText]
-    let empty = DemoStore(); empty.ids = []
+    let full = MemoryStore(ids: [.battery, .system, .keepAwake, .clipboard, .copyText])
+    let empty = MemoryStore()
     Task { await permModel.refresh(); await settingsPerms.refresh() }
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
     for dark in [false, true] {

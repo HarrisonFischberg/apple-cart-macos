@@ -3,6 +3,12 @@ import Foundation
 
 @main struct Bench {
     static func main() {
+        let plain = String(repeating: "x", count: 100_000)
+        for _ in 0..<3 {
+            let t = ContinuousClock.now
+            for _ in 0..<100 { precondition(LinkCleaner.url(plain) == nil) }
+            print("100 long plain-text URL checks", t.duration(to: .now))
+        }
         let now = Date()
         var raw = BatteryReading(properties: ["CurrentCapacity": 80, "ExternalConnected": 1])!
         for _ in 0..<3 {

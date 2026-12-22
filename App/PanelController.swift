@@ -109,10 +109,7 @@ final class PanelController {
     private func resizeDragEnded() {
         dragStart = nil
         LiveResize.shared.active = false
-        if let win = window {
-            UserDefaults.standard.set(win.frame.width, forKey: "panel.width")
-            UserDefaults.standard.set(win.frame.height, forKey: "panel.height")
-        }
+        if let win = window { LiveResize.shared.remember(win.frame.size) }
     }
 
     private func makeWindow() -> PanelWindow {
@@ -133,15 +130,14 @@ final class PanelController {
         NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: win, queue: .main) { [weak win] _ in
             MainActor.assumeIsolated {
                 guard let win, win.isVisible else { return }
-                UserDefaults.standard.set(win.frame.width, forKey: "panel.width")
-                UserDefaults.standard.set(win.frame.height, forKey: "panel.height")
+                LiveResize.shared.remember(win.frame.size)
             }
         }
         NotificationCenter.default.addObserver(forName: NSWindow.willStartLiveResizeNotification, object: win, queue: .main) { _ in
             MainActor.assumeIsolated { LiveResize.shared.active = true }
         }
-        NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: win, queue: .main) { _ in
-            MainActor.assumeIsolated { LiveResize.shared.active = false }
+        NotificationCenter.default.addObserver(forName: NSWindow.didEndLiveResizeNotification, object: win, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.resizeDragEnded() }
         }
         return win
     }

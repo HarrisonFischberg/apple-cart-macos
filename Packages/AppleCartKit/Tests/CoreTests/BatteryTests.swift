@@ -182,3 +182,27 @@ private final class LockedProps: @unchecked Sendable {
         s.release("t")
     }
 }
+
+extension BatteryTests {
+    @Test func replacingLastTimestampPreservesEarlierExtrema() throws {
+        var r = try #require(BatteryReading(properties: props()))
+        let start = r.date
+        // Every ordering, including ties, of four distinct timestamps and a correction.
+        for code in 0..<3125 {
+            var h = BatteryHistory()
+            var n = code, expected: [Int] = []
+            for tick in [0, 1, 2, 3, 3] {
+                r.date = start.addingTimeInterval(Double(tick))
+                r.percent = 48 + n % 5
+                n /= 5
+                if tick == expected.count { expected.append(r.percent) }
+                else { expected[tick] = r.percent }
+                h.add(r)
+            }
+            let actual = h.samples.map(\.percent)
+            #expect(actual.first == expected.first && actual.last == expected.last)
+            #expect(actual.min() == expected.min() && actual.max() == expected.max(), "input \(expected)")
+            #expect(actual.count <= 4)
+        }
+    }
+}

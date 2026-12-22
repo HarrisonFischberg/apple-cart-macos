@@ -20,7 +20,8 @@ public enum EnergyApps {
     /// only apps with a bundle are kept; with it, helpers and system processes count too.
     public static func filter(_ users: [EnergyUser], threshold: EnergyThreshold, includeBackground: Bool,
                               limit: Int = EnergyThreshold.maxRows) -> [EnergyUser] {
-        users.filter { $0.cpu >= threshold.cpuPercent && (includeBackground || $0.isApp) }
+        guard limit > 0 else { return [] }
+        return users.filter { $0.cpu >= threshold.cpuPercent && (includeBackground || $0.isApp) }
             .sorted { $0.cpu > $1.cpu }.prefix(limit).map { $0 }
     }
 

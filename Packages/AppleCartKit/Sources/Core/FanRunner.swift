@@ -114,7 +114,10 @@ public final class FanRunner {
     @ObservationIgnored private var sentAt: Date?
     @ObservationIgnored private var maybeManualUntil: Date?
     @ObservationIgnored private var statusCheckedAt: Date?
+    @ObservationIgnored private var statusRequest = 0
     @ObservationIgnored private var lastSample: FanSample?
+    @ObservationIgnored private var nextRequest = 0
+    @ObservationIgnored private var acceptedRequest = 0
     /// A manual speed started at this time and its response has not been confirmed yet.
     @ObservationIgnored private var verifySince: Date?
     /// When this check first started; a moving target may extend the window only up to twice `responseWindow` from here.
@@ -132,6 +135,26 @@ public final class FanRunner {
         self.now = now
     }
 
+    private func invalidateSamples() {
+        statusRequest += 1
+        acceptedRequest = nextRequest
+        lastSample = nil
+        state.reading = nil
+        state.temperatures = FanTemperatures()
+    }
+
+    private func freshSample(_ sample: @MainActor () async -> FanSample) async -> FanSample? {
+        nextRequest += 1
+        let request = nextRequest
+        let fresh = await sample()
+        guard toolEnabled, !Task.isCancelled else { return nil }
+        // Display reads and policy polls can finish in either order. A late
+        // poll still runs the watchdog using the newest accepted reading.
+        guard request > acceptedRequest else { return lastSample }
+        acceptedRequest = request
+        return fresh
+    }
+
     private var manualMayBeLive: Bool { maybeManualUntil.map { now() < $0 } ?? false }
 
     /// The owner turned the tool on or off. Off also forgets the applied mode (System until Apply is pressed again).
@@ -147,6 +170,8 @@ public final class FanRunner {
             await refreshHelperStatus()
             await evaluate(lastSample)
         } else {
+            // Re-enabling must never authorize a manual speed with old telemetry.
+            invalidateSamples()
             clearCommandState()
             if await controller.resetFan() == .applied { maybeManualUntil = nil }
         }
@@ -154,11 +179,11 @@ public final class FanRunner {
 
     /// The helper gave the fans back to macOS before sleep. Without Resume, they stay with macOS.
     public func systemDidWake() async {
+        invalidateSamples()
         if !settings.resume { settings.setActive(.system) }
         if sentRPM != nil || manualMayBeLive, await controller.resetFan() == .applied { maybeManualUntil = nil }
         clearCommandState()
         statusCheckedAt = nil
-        lastSample = nil // readings from before sleep are stale: wait for a fresh temperature before anything manual
         await evaluate(nil)
     }
 
@@ -193,8 +218,13 @@ public final class FanRunner {
     }
 
     public func refreshHelperStatus() async {
+        // Settings and the watchdog may query concurrently. An older reply
+        // cannot restore a stale ready state or clear a newer manual lease.
+        statusRequest += 1
+        let request = statusRequest
         statusCheckedAt = now()
         let report = await controller.status()
+        guard request == statusRequest else { return }
         state.helperStatus = report.status
         guard report.status == .ready else { return }
         if report.manual == false, sentRPM != nil {
@@ -215,13 +245,14 @@ public final class FanRunner {
     /// temperature is needed after that until the panel opens or manual control starts.
     /// Always run the policy pass for foreign manual control, status and reset retries.
     public func poll(visible: Bool, using sample: @MainActor () async -> FanSample) async {
+        guard toolEnabled, !Task.isCancelled else { return }
         if visible || settings.active != .system || state.reading == nil || sentRPM != nil
             || manualMayBeLive || applyInFlight || verifySince != nil || state.commandFailed {
-            let fresh = await sample()
-            guard toolEnabled, !Task.isCancelled else { return }
+            guard let fresh = await freshSample(sample) else { return }
             await evaluate(fresh)
         } else {
             // A future manual Apply must never use temperatures from before this idle period.
+            acceptedRequest = nextRequest
             lastSample = nil
             await evaluate(nil)
         }
@@ -229,21 +260,21 @@ public final class FanRunner {
 
     public func refreshDisplay(using sample: @MainActor () async -> FanSample) async {
         guard toolEnabled, settings.active == .system else { return }
-        let fresh = await sample()
-        guard toolEnabled, settings.active == .system, !Task.isCancelled else { return }
+        guard let fresh = await freshSample(sample), settings.active == .system else { return }
         state.reading = fresh.reading
         state.temperatures = fresh.temperatures
         lastSample = fresh
     }
 
     public func evaluate(_ sample: FanSample?) async {
+        guard toolEnabled else { return }
         if let sample { lastSample = sample }
         guard !busy else { again = true; return }
         busy = true
         defer { busy = false }
         repeat {
             again = false
-            await step(lastSample)
+            await step()
         } while again
     }
 
@@ -261,9 +292,11 @@ public final class FanRunner {
         state.commandFailed = false; state.waitingForWake = false; state.decision = nil
     }
 
-    private func step(_ s: FanSample?) async {
+    private func step() async {
         guard toolEnabled else { return }
         if statusCheckedAt.map({ now().timeIntervalSince($0) >= Self.statusEvery }) ?? true { await refreshHelperStatus() }
+        guard toolEnabled else { return }
+        let s = lastSample
         if let s { state.reading = s.reading; state.temperatures = s.temperatures }
         guard state.helperStatus == .ready, !state.noFan else {
             if sentRPM != nil || manualMayBeLive, await controller.resetFan() == .applied { maybeManualUntil = nil }

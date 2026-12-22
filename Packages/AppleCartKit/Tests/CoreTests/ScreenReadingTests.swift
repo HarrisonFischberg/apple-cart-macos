@@ -47,12 +47,23 @@ private struct FakeRecognizer: ImageRecognizing {
     }
 
     @Test func deletingResultLeavesTheClipboardAlone() async {
-        let b = Board()
-        let r = ScreenReader(picker: FakePicker(), capturer: FakeCapture(), recognizer: FakeRecognizer(t: "hello"), pasteboard: b, toast: { _ in })
-        await r.run()
-        #expect(r.last == .text("hello"))
-        r.deleteResult()
-        #expect(r.last == nil && b.text == "hello" && b.changeCount == 1)
+        let capture = FakeCapture()
+        for result in ["hello", "", "  ", "🖥️\n東京"] {
+            for replace in [false, true] {
+                let b = Board()
+                let r = ScreenReader(picker: FakePicker(), capturer: capture, recognizer: FakeRecognizer(t: result),
+                                     pasteboard: b, toast: { _ in })
+                await r.run()
+                let trimmed = result.trimmingCharacters(in: .whitespacesAndNewlines)
+                #expect(r.last == (trimmed.isEmpty ? .nothing : .text(trimmed)))
+                if replace { b.write(text: "newer copy") }
+                let count = b.changeCount, text = b.text
+                for _ in 0..<2 {
+                    r.deleteResult()
+                    #expect(r.last == nil && b.text == text && b.changeCount == count)
+                }
+            }
+        }
     }
 
     @Test func nothingFoundLeavesTheClipboardAlone() async {

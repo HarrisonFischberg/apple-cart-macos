@@ -13,8 +13,6 @@ public struct HeatGuard: Equatable, Sendable {
 
     public init() {}
 
-    public var isPaused: Bool { pausedUntil != nil }
-
     /// Feed every reading in; returns whether charging should be paused for heat now.
     @discardableResult
     public mutating func update(temperatureC: Double?, maxC: Double, enabled: Bool, pluggedIn: Bool, now: Date) -> Bool {

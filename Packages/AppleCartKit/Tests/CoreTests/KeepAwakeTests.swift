@@ -7,6 +7,7 @@ private final class FakeAssertions: PowerAssertions {
     var live: Set<UInt32> = []
     var lastDisplayOn: Bool?
     var refuse = false
+    var onRelease: (() -> Void)?
     private var next: UInt32 = 1
     func create(keepDisplayOn: Bool, reason: String) -> UInt32? {
         guard !refuse else { return nil }
@@ -15,7 +16,7 @@ private final class FakeAssertions: PowerAssertions {
         live.insert(next)
         return next
     }
-    func release(_ token: UInt32) { live.remove(token) }
+    func release(_ token: UInt32) { live.remove(token); onRelease?() }
 }
 
 private func battery(percent: Int, plugged: Bool) -> BatteryReading {
@@ -28,7 +29,7 @@ private final class Counter: @unchecked Sendable {
 }
 
 @MainActor
-@Suite struct KeepAwakeTests {
+@Suite(.timeLimit(.minutes(1))) struct KeepAwakeTests {
     @Test func assertionExistsOnlyWhileActive() {
         let fake = FakeAssertions()
         let k = KeepAwake(assertions: fake)
@@ -72,8 +73,10 @@ private final class Counter: @unchecked Sendable {
     @Test func timerEndsTheSessionAndReleases() async {
         let fake = FakeAssertions()
         let k = KeepAwake(assertions: fake)
+        let (released, signal) = AsyncStream<Void>.makeStream()
+        fake.onRelease = { signal.finish() }
         k.start(.init(duration: 0.05))
-        try? await Task.sleep(for: .milliseconds(300))
+        for await _ in released {}
         #expect(!k.isActive && fake.live.isEmpty && k.lastStopReason == "Timer finished")
     }
 
@@ -90,11 +93,16 @@ private final class Counter: @unchecked Sendable {
     private func run(_ o: KeepAwakeOptions, limit: Int = 100, _ readings: [BatteryReading]) async -> (KeepAwake, FakeAssertions) {
         let fake = FakeAssertions()
         let box = Counter()
-        let k = KeepAwake(assertions: fake, readBattery: { readings[min(box.next(), readings.count - 1)] },
-                          checkEvery: .milliseconds(5), chargeLimit: { limit })
+        let (done, signal) = AsyncStream<Void>.makeStream()
+        fake.onRelease = { signal.finish() }
+        let k = KeepAwake(assertions: fake, readBattery: {
+            let index = box.next()
+            // A subsequent poll proves the last reading was processed without stopping.
+            guard index < readings.count else { signal.finish(); return nil }
+            return readings[index]
+        }, checkEvery: .milliseconds(5), chargeLimit: { limit })
         k.start(o)
-        // Busy main actor in parallel suites can delay checks: wait until it ends or give up after 2 s.
-        for _ in 0..<80 where k.isActive { try? await Task.sleep(for: .milliseconds(25)) }
+        for await _ in done {}
         return (k, fake)
     }
 

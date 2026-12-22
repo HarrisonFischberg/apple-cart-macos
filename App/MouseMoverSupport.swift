@@ -47,26 +47,6 @@ final class QuartzPointer: PointerDriver {
     }
 }
 
-/// One black window per screen while the mover runs. A click lands here instead of in a hidden app, and stops the mover.
-@MainActor
-final class BlackoutOverlay {
-    private var windows: [NSWindow] = []
-
-    func show() {
-        hide()
-        for screen in NSScreen.screens {
-            let w = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-            w.level = .screenSaver; w.backgroundColor = .black; w.isReleasedWhenClosed = false
-            w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
-            w.setFrame(screen.frame, display: true)
-            w.orderFrontRegardless()
-            windows.append(w)
-        }
-    }
-
-    func hide() { windows.forEach { $0.orderOut(nil) }; windows = [] }
-}
-
 /// On: watch for idle time. Off: stop moving and stop watching.
 @MainActor
 final class MouseMoverTool: Tool {

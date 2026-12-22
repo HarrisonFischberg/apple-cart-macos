@@ -17,21 +17,3 @@ final class FakeTool: Tool {
         ticker?.cancel()
     }
 }
-
-final class MemoryStore: SettingsStore {
-    var ids: Set<FeatureID> = []
-    var order: [FeatureID] = []
-    var hidden: Set<FeatureID> = []
-    func enabledFeatures() -> Set<FeatureID> { ids }
-    func setEnabledFeatures(_ ids: Set<FeatureID>) { self.ids = ids }
-    func launcherOrder() -> [FeatureID] { order }
-    func setLauncherOrder(_ ids: [FeatureID]) { order = ids }
-    func hiddenFeatures() -> Set<FeatureID> { hidden }
-    func setHiddenFeatures(_ ids: Set<FeatureID>) { hidden = ids }
-    var readout: MenuBarReadout = .percent
-    var firstRun = false
-    func menuBarReadout() -> MenuBarReadout { readout }
-    func setMenuBarReadout(_ r: MenuBarReadout) { readout = r }
-    func firstRunDone() -> Bool { firstRun }
-    func setFirstRunDone(_ done: Bool) { firstRun = done }
-}

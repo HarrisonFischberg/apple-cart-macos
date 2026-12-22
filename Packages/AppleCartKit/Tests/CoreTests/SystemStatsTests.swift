@@ -131,3 +131,101 @@ final class FakeSystemSource: SystemSource, @unchecked Sendable {
         #expect(snap.memory!.used <= snap.memory!.total)
     }
 }
+
+extension SystemStatsTests {
+    @MainActor @Test func samplingFollowsEveryFourStepSubscriberTrace() {
+        for trace in 0..<256 {
+            let s = SystemSampler(source: FakeSystemSource([SystemSnapshot(at: 0)]))
+            var active = Set<String>()
+            var n = trace
+            for step in 0..<4 {
+                let name = n.isMultiple(of: 2) ? "menu" : "panel"
+                if n % 4 < 2 {
+                    active.insert(name)
+                    s.hold(name)
+                    s.ingest(SystemSnapshot(at: UInt64(step), gpuUtilization: 25))
+                } else {
+                    active.remove(name)
+                    s.release(name)
+                }
+                #expect(s.isSampling == !active.isEmpty)
+                #expect((s.latest == nil) == active.isEmpty)
+                #expect(s.gpuHistory.values.isEmpty == active.isEmpty)
+                n /= 4
+            }
+            for name in active { s.release(name) }
+        }
+    }
+}
+
+extension SystemStatsTests {
+    @Test func emptyLimitsProduceEmptyResults() {
+        for limit in [Int.min, -1, 0] {
+            var h = SampleHistory(capacity: limit)
+            h.add(50)
+            #expect(h.values.isEmpty)
+            #expect(AppUsage.ranked([AppUsage(name: "A", value: 1)], limit: limit).isEmpty)
+        }
+    }
+
+    @Test func totalCPURequiresConsistentDeltas() {
+        let boundaries: [UInt64] = [0, 1, 2, 100, .max - 1, .max]
+        for total in boundaries {
+            for busy in boundaries where busy <= total {
+                for nextTotal in boundaries {
+                    for nextBusy in boundaries where nextBusy <= nextTotal {
+                        let value = CPUTicks.percent(from: .init(busy: busy, total: total),
+                                                     to: .init(busy: nextBusy, total: nextTotal))
+                        let valid = nextTotal > total && nextBusy >= busy && nextTotal - nextBusy >= total - busy
+                        #expect((value != nil) == valid)
+                        if let value { #expect((0...100).contains(value)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension SystemStatsTests {
+    @MainActor @Test func restartedSamplerMatchesFreshSamplerEvenWithReusedPID() {
+        func sample(_ n: UInt64, gpu: Bool) -> SystemSnapshot {
+            SystemSnapshot(at: n * 100, ticks: .init(busy: n * 20, total: n * 50),
+                           memory: .init(used: n, total: 100), gpuUtilization: Double(n),
+                           gpuClients: gpu ? [.init(pid: 42, name: "Fake", gpuNanos: n * 10)] : nil,
+                           processes: [.init(pid: 42, name: "Fake", cpuNanos: n * 30, footprint: n)])
+        }
+        // No actor suspension. Only the injected snapshots can run between holds.
+        for count in [2, SystemSampler.historyLength, SystemSampler.historyLength + 1] {
+            for before in [false, true] {
+                for after in [false, true] {
+                    for first in ["panel", "menu"] {
+                        let source = FakeSystemSource([SystemSnapshot(at: 0)])
+                        let s = SystemSampler(source: source), fresh = SystemSampler(source: source)
+                        let last = first == "menu" ? "panel" : "menu"
+                        s.hold(first); s.hold(last)
+                        for i in 1...count { s.ingest(sample(UInt64(i), gpu: before)) }
+                        s.release(first)
+                        #expect(s.hasRates && !s.cpuApps.isEmpty && !s.memoryApps.isEmpty)
+                        s.release(last)
+                        for step in 0...2 {
+                            if step == 1 { s.hold(first) }
+                            if step > 0 {
+                                let snap = sample(UInt64(count + step), gpu: after)
+                                s.ingest(snap); fresh.ingest(snap)
+                            }
+                            #expect(s.latest == fresh.latest)
+                            #expect(s.hasRates == fresh.hasRates)
+                            #expect(s.cpuHistory == fresh.cpuHistory)
+                            #expect(s.memoryHistory == fresh.memoryHistory)
+                            #expect(s.gpuHistory == fresh.gpuHistory)
+                            #expect(s.cpuApps == fresh.cpuApps)
+                            #expect(s.memoryApps == fresh.memoryApps)
+                            #expect(s.gpuApps == fresh.gpuApps)
+                        }
+                        s.release(first)
+                    }
+                }
+            }
+        }
+    }
+}

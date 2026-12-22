@@ -1,6 +1,5 @@
 import AppKit
 import Core
-import SwiftUI
 
 /// Hand-drawn badge shapes (plug, bolt, pause bars) on a 10 x 10 grid, scaled to fit any rect.
 enum BadgeShape {
@@ -209,14 +208,5 @@ public enum BatteryGlyphImage {
             NSColor.black.setFill()
             NSBezierPath(roundedRect: NSRect(x: track.minX, y: track.minY, width: max(4, track.width * g.level), height: track.height), xRadius: 2, yRadius: 2).fill()
         }
-    }
-}
-
-/// SwiftUI badge for the panel (shapes are y-up, so flip).
-struct BadgeGlyph: View {
-    let badge: BatteryBadge
-    var body: some View {
-        GeometryReader { geo in Path(BadgeShape.path(badge, in: CGRect(origin: .zero, size: geo.size))) }
-            .scaleEffect(x: 1, y: -1)
     }
 }

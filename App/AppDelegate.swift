@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private lazy var registry: FeatureRegistry = {
         let r = FeatureRegistry(store: store)
         r.register(.battery) { [chargeLimiter, battery, ledRunner] in BatteryTool(limiter: chargeLimiter, battery: battery, led: ledRunner) }
-        r.register(.system) { SystemTool() }
+        r.register(.system) { OnDemandTool() }
         r.register(.keepAwake) { [keepAwake] in KeepAwakeTool(keepAwake) }
         r.register(.micMute) { [micMute, micShortcut, hotKeys, toast] in
             MicMuteTool(mic: micMute, shortcut: micShortcut, keys: hotKeys, toast: toast)
@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         pasteboard: SystemPasteboard(),
         folder: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Apple Cart/Clipboard"))
     private let cleaningMode = CleaningMode(blocker: EventTapBlocker())
-    private let cleaningOverlay = CleaningOverlay()
+    private let cleaningOverlay = BlackoutOverlay()
     private let mouseMover = MouseMover(driver: QuartzPointer())
     private let blackout = BlackoutOverlay()
     private lazy var readoutSettings = ReadoutSettings(store: store)

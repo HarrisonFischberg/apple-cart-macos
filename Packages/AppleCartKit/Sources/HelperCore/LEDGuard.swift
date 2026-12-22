@@ -39,8 +39,7 @@ public final class LEDGuard: @unchecked Sendable {
     private var unsupported = false
     private var lease: LeaseTimer?
     private var tick: LeaseTimer?
-    private var leaseEnd: Date?
-    private var leaseEndMono: Double?
+    private var deadline: LeaseDeadline?
     private var generation = 0
     private var retries = 0
     private var sleepingSince: Double?
@@ -83,15 +82,14 @@ public final class LEDGuard: @unchecked Sendable {
             sleepingSince = nil
         }
         let value = UInt8(color)
-        do { try expectKey() } catch { return code(for: error) }
+        do { try expectKey() } catch { return SMCError.helperCode(for: error) }
         let seconds = AdapterLease.clamped(leaseSeconds)
         // Arm the lease before writing so a forced colour never exists without a timer behind it. A second call replaces it.
         generation += 1
         let gen = generation
         lease?.cancel(); tick?.cancel(); tick = nil
         lease = schedule(seconds) { [weak self] in self?.timerFired(generation: gen, reason: "lease expired") }
-        leaseEnd = now().addingTimeInterval(TimeInterval(seconds))
-        leaseEndMono = monotonic() + Double(seconds)
+        deadline = LeaseDeadline(seconds: seconds, now: now(), monotonic: monotonic())
         do {
             let current = try read()
             // The first arm captures macOS's own value; a renewal while we are forcing must not capture ours.
@@ -116,7 +114,7 @@ public final class LEDGuard: @unchecked Sendable {
             log("led write failed: \(error); restoring")
             wanted = nil
             let restored = restoreLocked(reason: "write failed")
-            return restored == .unsupported ? .unsupported : code(for: error)
+            return restored == .unsupported ? .unsupported : SMCError.helperCode(for: error)
         }
     }
 
@@ -141,27 +139,19 @@ public final class LEDGuard: @unchecked Sendable {
     public func status() -> Status {
         lock.lock(); defer { lock.unlock() }
         expireIfDueLocked()
-        var s = Status(supported: !unsupported, raw: -1, wanted: Int(wanted ?? 0), leaseRemaining: leaseRemainingLocked(), code: .ok)
+        var s = Status(supported: !unsupported, raw: -1, wanted: Int(wanted ?? 0), leaseRemaining: deadline?.remaining(now: now(), monotonic: monotonic()) ?? 0, code: .ok)
         if unsupported { s.code = .unsupported; return s }
         do {
             try expectKey()
             s.raw = Int(try read())
         } catch {
-            s.code = code(for: error)
+            s.code = SMCError.helperCode(for: error)
             s.supported = !unsupported
         }
         return s
     }
 
     // MARK: I/O
-
-    private func code(for error: Error) -> HelperErrorCode {
-        switch error as? SMCError {
-        case .keyMissing?, .typeMismatch?: return .unsupported
-        case .refused?: return .refused
-        default: return .smcFailed
-        }
-    }
 
     /// ACLC must be ui8 size 1 before anything is written; missing or different marks the light unsupported here.
     private func expectKey() throws {
@@ -234,16 +224,10 @@ public final class LEDGuard: @unchecked Sendable {
         armTickLocked(generation: gen)
     }
 
-    private func leaseRemainingLocked() -> Int {
-        let wallLeft = leaseEnd.map { $0.timeIntervalSince(now()) }
-        let monoLeft = leaseEndMono.map { $0 - monotonic() }
-        return [wallLeft, monoLeft].compactMap { $0 }.min().map { max(0, Int($0.rounded(.up))) } ?? 0
-    }
-
     private func expireIfDueLocked() {
-        let wallDue = leaseEnd.map { now() >= $0 } ?? false
-        let monoDue = leaseEndMono.map { monotonic() >= $0 } ?? false
-        if wallDue || monoDue { _ = restoreLocked(reason: "lease expired (\(wallDue ? "wall clock" : "uptime"))") }
+        if let reason = deadline?.expiryReason(now: now(), monotonic: monotonic()) {
+            _ = restoreLocked(reason: reason)
+        }
     }
 
     private func timerFired(generation gen: Int, reason: String) {
@@ -257,7 +241,7 @@ public final class LEDGuard: @unchecked Sendable {
     private func restoreLocked(reason: String, forceWrite: Bool = false) -> HelperErrorCode {
         generation += 1
         let gen = generation
-        lease?.cancel(); lease = nil; tick?.cancel(); tick = nil; leaseEnd = nil; leaseEndMono = nil
+        lease?.cancel(); lease = nil; tick?.cancel(); tick = nil; deadline = nil
         wanted = nil
         guard mayBeForced else { retries = 0; return unsupported ? .unsupported : .ok } // nothing of ours: write nothing
         do {

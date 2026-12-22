@@ -51,17 +51,25 @@ public final class MicMute: Tool {
         errorMessage = nil
     }
 
+    // A route notification can lag either Core Audio read. Check both sides
+    // of the mute read before writing or confirming a device change.
+    static func refreshRoute(_ target: AudioDeviceID, current: () -> AudioDeviceID?,
+                             refresh: () -> Void) -> Bool {
+        guard target != kAudioObjectUnknown, current() == target else { return false }
+        refresh()
+        return current() == target
+    }
+
     public func toggle() async {
         guard defaultListener != nil, !changing else { return }
         changing = true
         defer { changing = false }
         // A shortcut may arrive before the route-change notification.
-        guard read(system, defaultInput) == device else {
+        guard Self.refreshRoute(device, current: { read(system, defaultInput) }, refresh: refresh) else {
             selectInput()
             if isMuted != nil { errorMessage = "Microphone changed. Try again." }
             return
         }
-        refresh()
         guard let isMuted else { return }
         var value: UInt32 = isMuted ? 0 : 1
         var address = inputMute
@@ -72,12 +80,11 @@ public final class MicMute: Tool {
         for attempt in 0...5 {
             if attempt > 0 { try? await Task.sleep(for: .milliseconds(50)) }
             guard defaultListener != nil else { return }
-            guard device == target, read(system, defaultInput) == target else {
+            guard device == target, Self.refreshRoute(target, current: { read(system, defaultInput) }, refresh: refresh) else {
                 selectInput()
                 if self.isMuted != nil { errorMessage = "Microphone changed. Check the new input." }
                 return
             }
-            refresh()
             if self.isMuted == !isMuted { return }
             if result != noErr { break }
         }
@@ -135,7 +142,7 @@ public final class MicMute: Tool {
         var address = property
         var value: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
-        return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value) == noErr ? value : nil
+        return AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value) == noErr && size == MemoryLayout<UInt32>.size ? value : nil
     }
 
     private func name(of id: AudioDeviceID) -> String? {

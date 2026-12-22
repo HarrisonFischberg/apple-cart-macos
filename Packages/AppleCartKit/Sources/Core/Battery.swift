@@ -206,7 +206,8 @@ public struct BatteryHistory: Sendable, Equatable {
         } else if last?.date == date {
             samples.removeLast()
         } else if samples.count - bucketStart >= 2 {
-            // Retain extrema and endpoints, discarding redundant intermediate readings.
+            // The incoming endpoint can still be replaced at the same timestamp.
+            // Compact only the settled prefix so a correction cannot erase a prior extreme.
             let start = bucketStart
             var low = start, high = start
             for i in (start + 1)..<samples.count {
@@ -214,8 +215,7 @@ public struct BatteryHistory: Sendable, Equatable {
                 if samples[i].percent > samples[high].percent { high = i }
             }
             for i in stride(from: samples.count - 1, through: start + 1, by: -1) {
-                if (i != low || next.percent <= samples[i].percent) &&
-                    (i != high || next.percent >= samples[i].percent) { samples.remove(at: i) }
+                if i != low && i != high { samples.remove(at: i) }
             }
         }
         samples.append(next)
@@ -244,13 +244,11 @@ public enum EnergyUsers {
         for line in output.split(separator: "\n") {
             let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
             guard parts.count == 3, let pid = Int(parts[0]), let cpu = Double(parts[1]) else { continue }
-            let path = parts[2]
-            let components = path.split(separator: "/")
-            let app = components.first { $0.hasSuffix(".app") }
-            let name = app.map { String($0.dropLast(4)) } ?? String(components.last ?? path)
+            let (component, isApp) = ProcessReader.processComponent(in: parts[2])
+            let name = String(isApp ? component.dropLast(4) : component)
             let old = byName[name]
             byName[name] = EnergyUser(pid: old?.pid ?? pid, name: name, cpu: (old?.cpu ?? 0) + cpu,
-                                      isApp: (old?.isApp ?? false) || app != nil)
+                                      isApp: (old?.isApp ?? false) || isApp)
         }
         return Array(byName.values.sorted { $0.cpu == $1.cpu ? $0.name < $1.name : $0.cpu > $1.cpu }.prefix(limit))
     }

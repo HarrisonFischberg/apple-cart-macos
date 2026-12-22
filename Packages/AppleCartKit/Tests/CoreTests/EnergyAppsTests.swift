@@ -29,6 +29,23 @@ import Testing
         #expect(EnergyApps.filter([], threshold: .low, includeBackground: true).isEmpty)
     }
 
+    @Test func pathsKeepTheirOutermostAppAcrossBothViews() throws {
+        for root in ["", "/", "/Applications//", "/a.appdata/"] {
+            for name in ["Test", "Two words", "🌎", "e\u{301}", "a.app"] {
+                let app = root + name + ".app"
+                for suffix in ["", "/", "/Contents/X.app/Contents/Y"] {
+                    let path = app + suffix
+                    #expect(ProcessReader.name(path: path) == (name, app))
+                    let item = try #require(EnergyUsers.parse("1 50 " + path).first)
+                    #expect(item.name == name && item.isApp)
+                }
+            }
+        }
+        for limit in [Int.min, -1, 0] {
+            #expect(EnergyApps.filter(users, threshold: .low, includeBackground: true, limit: limit).isEmpty)
+        }
+    }
+
     @Test func parseMarksBundledAppsAndNeverQuitList() {
         let u = EnergyUsers.parse("10 50.0 /Applications/Foo.app/Contents/MacOS/Foo\n12 70.0 /usr/sbin/WindowServer")
         #expect(u.first { $0.name == "Foo" }?.isApp == true && u.first { $0.name == "WindowServer" }?.isApp == false)

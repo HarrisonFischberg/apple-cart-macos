@@ -57,7 +57,10 @@ public struct CPUTicks: Sendable, Equatable {
 
     /// Usage between two readings; nil when no time passed.
     public static func percent(from a: CPUTicks, to b: CPUTicks) -> Double? {
-        guard b.total > a.total, b.busy >= a.busy else { return nil }
+        // The idle counter can reset independently. A busy delta larger than
+        // the total is an invalid sample, not CPU usage above 100 percent.
+        guard b.total > a.total, b.busy >= a.busy,
+              b.busy - a.busy <= b.total - a.total else { return nil }
         return Double(b.busy - a.busy) / Double(b.total - a.total) * 100
     }
 }
@@ -125,6 +128,7 @@ public struct AppUsage: Sendable, Equatable, Identifiable {
 
     /// Processes of one app add up; biggest first, at most `limit`, dropping anything below `minimum`.
     public static func ranked(_ items: [AppUsage], minimum: Double = 0, limit: Int = SystemSampler.appRows) -> [AppUsage] {
+        guard limit > 0 else { return [] }
         var byName: [String: AppUsage] = [:]
         for u in items {
             let old = byName[u.name]
@@ -155,7 +159,7 @@ public struct SampleHistory: Sendable, Equatable {
     public let capacity: Int
     public private(set) var values: [Double] = []
 
-    public init(capacity: Int) { self.capacity = capacity }
+    public init(capacity: Int) { self.capacity = max(0, capacity) }
 
     public mutating func add(_ v: Double) {
         values.append(v)

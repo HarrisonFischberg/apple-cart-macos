@@ -77,3 +77,41 @@ import Testing
         #expect(Set(grouped) == Set(FeatureID.allCases))
     }
 }
+
+extension FeatureRegistryTests {
+    @Test func retiredToolsNeverReappearInAnyPreference() throws {
+        let name = UUID().uuidString
+        let d = try #require(UserDefaults(suiteName: name))
+        defer { d.removePersistentDomain(forName: name) }
+        let store = UserDefaultsSettingsStore(defaults: d)
+        let ids = FeatureID.allCases
+        for position in 0...ids.count {
+            var saved = ids.map(\.rawValue)
+            saved.insert(contentsOf: ["quickToggles", "unknown"], at: position)
+            for key in ["enabledFeatures", "launcherOrder", "hiddenFeatures"] { d.set(saved, forKey: key) }
+            #expect(store.enabledFeatures() == Set(ids))
+            #expect(store.launcherOrder() == ids)
+            #expect(store.hiddenFeatures() == Set(ids))
+        }
+    }
+
+    @Test func resizeOnlyPersistsTheFinalFrame() throws {
+        let name = UUID().uuidString
+        let d = try #require(UserDefaults(suiteName: name))
+        defer { d.removePersistentDomain(forName: name) }
+        let resize = LiveResize()
+        for frames in [1, 2, 60, 300] {
+            resize.remember(CGSize(width: 380, height: 540), defaults: d)
+            resize.active = true
+            for i in 1...frames {
+                resize.remember(CGSize(width: 380 + i, height: 540 + i), defaults: d)
+            }
+            #expect(d.double(forKey: "panel.width") == 380)
+            #expect(d.double(forKey: "panel.height") == 540)
+            resize.active = false
+            resize.remember(CGSize(width: 380 + frames, height: 540 + frames), defaults: d)
+            #expect(d.integer(forKey: "panel.width") == 380 + frames)
+            #expect(d.integer(forKey: "panel.height") == 540 + frames)
+        }
+    }
+}

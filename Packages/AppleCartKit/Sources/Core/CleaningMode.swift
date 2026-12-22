@@ -50,6 +50,4 @@ public final class CleaningMode {
         phase = .idle
         onChange?(false)
     }
-
-    public func clearMessage() { if !isActive { phase = .idle } }
 }

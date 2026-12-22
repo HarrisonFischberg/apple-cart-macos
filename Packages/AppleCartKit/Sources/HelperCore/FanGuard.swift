@@ -45,8 +45,7 @@ public final class FanGuard: @unchecked Sendable {
     private var layout: Layout?
     private var unsupported = false
     private var lease: LeaseTimer?
-    private var leaseEnd: Date?
-    private var leaseEndMono: Double?
+    private var deadline: LeaseDeadline?
     private var generation = 0
     private var retries = 0
     private var sleepingSince: Double?
@@ -87,15 +86,14 @@ public final class FanGuard: @unchecked Sendable {
             sleepingSince = nil
         }
         let layout: Layout
-        do { layout = try layoutLocked() } catch { return code(for: error) }
+        do { layout = try layoutLocked() } catch { return SMCError.helperCode(for: error) }
         let seconds = AdapterLease.clamped(leaseSeconds)
         // Arm the lease before writing so manual mode never exists without a timer behind it.
         generation += 1
         let gen = generation
         lease?.cancel()
         lease = schedule(seconds) { [weak self] in self?.timerFired(generation: gen, reason: "lease expired") }
-        leaseEnd = now().addingTimeInterval(TimeInterval(seconds))
-        leaseEndMono = monotonic() + Double(seconds)
+        deadline = LeaseDeadline(seconds: seconds, now: now(), monotonic: monotonic())
         mayBeManual = true
         do {
             if let unlock = layout.unlockKey { try write(unlock, [FanWhitelist.manualMode]) }
@@ -133,7 +131,7 @@ public final class FanGuard: @unchecked Sendable {
             let restored = restoreLocked(reason: "manual failed")
             if case FanWriteError.notApplied = error { return .notApplied }
             if restored == .unsupported { return .unsupported }
-            return code(for: error)
+            return SMCError.helperCode(for: error)
         }
     }
 
@@ -159,7 +157,7 @@ public final class FanGuard: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         expireIfDueLocked()
         var s = Status(supported: !unsupported, count: 0, actualRPM: -1, minimumRPM: 0, maximumRPM: 0, manual: mayBeManual,
-                       targetRPM: target ?? 0, leaseRemaining: leaseRemainingLocked(), code: .ok)
+                       targetRPM: target ?? 0, leaseRemaining: deadline?.remaining(now: now(), monotonic: monotonic()) ?? 0, code: .ok)
         if unsupported { s.code = .unsupported; return s }
         do {
             let layout = try layoutLocked()
@@ -175,7 +173,7 @@ public final class FanGuard: @unchecked Sendable {
             s.manual = manual
             if !manual { s.targetRPM = 0 }
         } catch {
-            s.code = code(for: error)
+            s.code = SMCError.helperCode(for: error)
             s.supported = !unsupported
         }
         return s
@@ -188,14 +186,6 @@ public final class FanGuard: @unchecked Sendable {
     /// A target read back within 25 rpm or 1% (whichever is larger) of what was written counts as applied.
     static func targetMatches(_ back: Double, _ wanted: Double) -> Bool {
         back.isFinite && abs(back - wanted) <= max(25, wanted * 0.01)
-    }
-
-    private func code(for error: Error) -> HelperErrorCode {
-        switch error as? SMCError {
-        case .keyMissing?, .typeMismatch?: return .unsupported
-        case .refused?: return .refused
-        default: return .smcFailed
-        }
     }
 
     /// Reads the fan count and every fan's keys, checking each key's type before anything is written. A missing or
@@ -273,16 +263,10 @@ public final class FanGuard: @unchecked Sendable {
 
     // MARK: Lease and restore
 
-    private func leaseRemainingLocked() -> Int {
-        let wallLeft = leaseEnd.map { $0.timeIntervalSince(now()) }
-        let monoLeft = leaseEndMono.map { $0 - monotonic() }
-        return [wallLeft, monoLeft].compactMap { $0 }.min().map { max(0, Int($0.rounded(.up))) } ?? 0
-    }
-
     private func expireIfDueLocked() {
-        let wallDue = leaseEnd.map { now() >= $0 } ?? false
-        let monoDue = leaseEndMono.map { monotonic() >= $0 } ?? false
-        if wallDue || monoDue { _ = restoreLocked(reason: "lease expired (\(wallDue ? "wall clock" : "uptime"))") }
+        if let reason = deadline?.expiryReason(now: now(), monotonic: monotonic()) {
+            _ = restoreLocked(reason: reason)
+        }
     }
 
     private func timerFired(generation gen: Int, reason: String) {
@@ -294,7 +278,7 @@ public final class FanGuard: @unchecked Sendable {
     private func restoreLocked(reason: String) -> HelperErrorCode {
         generation += 1
         let gen = generation
-        lease?.cancel(); lease = nil; leaseEnd = nil; leaseEndMono = nil
+        lease?.cancel(); lease = nil; deadline = nil
         target = nil
         do {
             let layout = try layoutLocked()
